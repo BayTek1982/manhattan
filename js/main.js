@@ -102,7 +102,7 @@ function bild(jetzt) {
 await vorbereiten(renderer, szene, () => bild(performance.now()), (n, von) => { el('meldung').textContent = `Die Straße wird aufgebaut … ${n} von ${von}`; });
 // Rundum-Bild für die Spiegelungen in Glas, Lack und Chrom: einmal ohne Regen und Dampf aufnehmen
 const rundumBild = () => { ampeln(0); rundumAufnehmen(renderer, szene, [regen, spritzer, dampf, dampf2].filter(Boolean)); }; rundumBild();
-for (let i = 0; i < 2; i++) { renderer._nodes.nodeFrame.update(); bild(performance.now()); await renderer.backend.device.queue.onSubmittedWorkDone(); }
+for (let i = 0; i < 2; i++) { renderer._nodes.nodeFrame.update(); bild(performance.now()); await renderer.backend.device?.queue.onSubmittedWorkDone(); }
 renderer.setAnimationLoop(bild); bereit = true;
 el('meldung').textContent = HANDY ? 'Tippen zum Losgehen' : 'Klicken zum Losgehen';
 
