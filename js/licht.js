@@ -20,7 +20,7 @@ export async function lichtLaden() {
 
 const PI = Math.PI;
 // Wie eine Kamera mit großem Umfang: grelle Stellen unter den Laternen etwas zurück, dunkle Ecken etwas hoch. 0 = Rechnung unverändert.
-export const ausgleich = uniform(0.22), mitte = 0.08;
+export const ausgleich = uniform(0.32), mitte = 0.08;
 const weich = l => { const hell = dot(l, vec3(0.2126, 0.7152, 0.0722)).toVar(); return l.mul(pow(max(hell, 0.0008).div(mitte), ausgleich.negate())); };
 const [nx, ny, nz] = GITTER.zahl, von = vec3(...GITTER.von), weite = vec3(...GITTER.bis.map((b, i) => b - GITTER.von[i]));
 const lesen = (l, ort) => { const p = ort.sub(von).div(weite).clamp(0, 1).mul(vec3(nx - 1, ny - 1, nz - 1)).add(0.5).toVar(); return seite => { const q = vec3(p.x.div(nx), p.y.div(ny), p.z.add(seite.mul(nz)).div(nz * 6)); return l.gitter.map((g, i) => texture3D(g, q).level(0).rgb.mul(staerke[i])).reduce((a, b) => a.add(b)); }; };
@@ -46,7 +46,7 @@ export const fernLicht = () => Fn(() => {
     const c = nl.mul(select(laengs.greaterThan(0), dl, dl.negate())).add(nq.mul(dq)).add(n.y.mul(dh)).div(r); summe.addAssign(max(c, 0).mul(dh.div(r).mul(1.4).clamp(0, 1)).div(d2)); };
   const sa = M.av.fahrbahn + 0.75 - 2.4, sq = M.qu.fahrbahn + 0.75 - 2.4;
   reihe(w.z, w.x, n.z, n.x, E.z, -sa, 0); reihe(w.z, w.x, n.z, n.x, E.z, sa, 13.5); reihe(w.x, w.z, n.x, n.z, E.x, -sq, 0); reihe(w.x, w.z, n.x, n.z, E.x, sq, 13.5);
-  return vec3(...LICHT.laterne).mul(summe).mul(150).add(vec3(...LICHT.dunkel).mul(7));
+  return vec3(...LICHT.laterne).mul(summe).mul(150).add(vec3(0.105, 0.1, 0.115));   // Himmelslicht wie im gerechneten Teil
 })();
 export function lichtAnlegen(materialien, l) {
   for (const [n, m] of Object.entries(materialien)) m.lightMapNode = KULISSE.includes(n) ? fernLicht() : LICHTKARTE.includes(n) ? karteLicht(l) : gitterLicht(l);

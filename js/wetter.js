@@ -36,13 +36,15 @@ export function strasseAnlegen(materialien, szene, R, T) {
   const weit = length(positionWorld.sub(cameraPosition)), nahe = float(1).div(weit.mul(0.25).add(1)), wurf = interleavedGradientNoise(screenCoordinate.add(time.mul(61))).sub(0.5), af = asphaltFarbe(T, R, v), gf = gehwegFarbe(T, R, v);
   let korn = af.n.mul(0.5), kh = af.h;   // das Korn des Asphalt-Fotos zerstreut das Spiegelbild
   const tropfen = texture(R, v.div(0.6).add(vec2(time.mul(0.9), time.mul(1.3)))).w.sub(0.5);   // Regen kräuselt die Pfützen
-  const scharf = r.sample(r.uvNode.add(vec2(mittel.z.sub(0.5).mul(0.004).add(tropfen.mul(0.006)), tropfen.mul(0.012)))).level(0).rgb.mul(fresnel(0.05));
+  // Pfütze: glatt in der Mitte, zum Rand hin immer rauer (unschärferes Spiegelbild), damit keine harten Flecken entstehen
+  const pfuetzenbild = tief => r.sample(r.uvNode.add(vec2(mittel.z.sub(0.5).mul(0.004).add(tropfen.mul(0.006)), tropfen.mul(0.012)))).level(tief.oneMinus().mul(2.6)).rgb.mul(fresnel(0.05)).mul(tief.oneMinus().mul(1.6).add(1.25));
   // acht Proben übereinander ziehen die Lichter in lange Streifen, wie auf nassem, rauem Asphalt; das Korn lässt sie glitzern
   const rau = staerk => { const nk = smoothstep(16, 3, weit), gl = mix(float(1), kh.sub(0.45).mul(3).clamp(0.3, 1.8), nk).mul(mix(0.72, 1.28, mittel.x)), kx = korn.x.mul(nk), ky = korn.y.mul(nk); return [-3.5, -2.3, -1.3, -0.45, 0.45, 1.3, 2.3, 3.5].map(k => r.sample(r.uvNode.add(vec2(kx.mul(0.05).add(mittel.y.sub(0.5).mul(0.01)), ky.mul(0.09).add(wurf.mul(0.3).add(k).mul(0.036))).mul(nahe.mul(0.8).add(0.45)))).level(2.4).rgb.mul(Math.exp(-k * k / 7))).reduce((x, y) => x.add(y)).mul(1 / 4.2).mul(fresnel(0.05)).mul(gl).mul(staerk); };
-  const bauen = (m, pfuetze, rauKraft, farbe) => { m.colorNode = farbe; m.emissiveNode = mix(rau(rauKraft), scharf, pfuetze).mul(naesse); m.needsUpdate = true; };
-  const a = materialien.asphalt, pf = smoothstep(0.50, 0.58, grob.x.mul(0.65).add(mittel.y.mul(0.35)).sub(af.h.sub(0.5).mul(0.06))), w = weiss().mul(smoothstep(0.3, 0.5, af.h.mul(0.5).add(mittel.w.mul(0.5)).add(0.15)));
-  bauen(a, pf, rauStaerke, mix(af.farbe, vec3(0.25, 0.255, 0.255).mul(af.h.mul(0.5).add(0.7)), w).mul(mix(1, 0.55, pf)));
-  const g = materialien.gehweg, pg = smoothstep(0.62, 0.70, grob.z.mul(0.7).add(mittel.x.mul(0.3)).sub(gf.h.sub(0.5).mul(0.1)));
+  const bauen = (m, pfuetze, rauKraft, farbe) => { m.colorNode = farbe; m.emissiveNode = mix(rau(rauKraft), pfuetzenbild(smoothstep(0.25, 0.95, pfuetze)), smoothstep(0, 0.6, pfuetze)).mul(naesse); m.needsUpdate = true; };
+  const a = materialien.asphalt, riesig = texture(R, v.div(31).add(0.13)), rinne = max(smoothstep(1.5, 0.1, abs(abs(v.x).sub(M.av.fahrbahn - 0.35))).mul(step(M.qu.fahrbahn + 1, abs(v.y))), smoothstep(1.5, 0.1, abs(abs(v.y).sub(M.qu.fahrbahn - 0.35))).mul(step(M.av.fahrbahn + 1, abs(v.x)))).mul(0.17),
+    pf = smoothstep(0.50, 0.70, grob.x.mul(0.5).add(riesig.y.mul(0.36)).add(mittel.y.mul(0.14)).add(rinne).sub(af.h.sub(0.5).mul(0.16))), w = weiss().mul(smoothstep(0.3, 0.5, af.h.mul(0.5).add(mittel.w.mul(0.5)).add(0.15)));
+  bauen(a, pf, rauStaerke, mix(af.farbe, vec3(0.25, 0.255, 0.255).mul(af.h.mul(0.5).add(0.7)), w).mul(mix(1, 0.6, pf)));
+  const g = materialien.gehweg, pg = smoothstep(0.58, 0.76, grob.z.mul(0.7).add(mittel.x.mul(0.3)).sub(gf.h.sub(0.5).mul(0.16)));
   // Die Straßen hinter den Absperrungen spiegeln mit
   const af2 = materialien.asphaltfern, gf2 = materialien.gehwegfern; bauen(af2, pf, rauStaerke, mix(af.farbe, vec3(0.25, 0.255, 0.255).mul(af.h.mul(0.5).add(0.7)), w).mul(mix(1, 0.55, pf)));
   korn = gf.n.mul(0.5); kh = gf.h; const wegNass = gf.farbe.mul(mix(1, 0.8, pg)); bauen(g, pg, rauStaerke.mul(0.3), wegNass); bauen(gf2, pg, rauStaerke.mul(0.3), wegNass); const boeden = [a, g, af2, gf2];

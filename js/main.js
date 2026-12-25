@@ -45,7 +45,7 @@ const spiegel = ohne.has('spiegel') ? null : strasseAnlegen(materialien, szene, 
 if (spiegel && regen) spiegel.ohne.push(regen);
 // Feinschliff: Aufschlag-Ringe der Tropfen, ein zweiter, kleinerer Dampf weiter östlich, Fenster in der Kulisse
 const DAMPF2 = GULLYS[4], spritzer = ohne.has('regen') ? null : spritzerAnlegen(szene, licht), dampf2 = ohne.has('dampf') ? null : dampfAnlegen(szene, licht, rausch, DAMPF2, 14); if (dampf2) dampf2.kraft.value = 0.7;
-if (spiegel && spritzer) spiegel.ohne.push(spritzer); kulisseFenster(materialien, rausch);
+if (spiegel && spritzer) spiegel.ohne.push(spritzer); kulisseFenster(materialien, rausch, T);
 // Schrift und Zeichen; die Tafeln der Leuchtschrift und die Felder der Fußgängerampeln leuchten selbst nicht mehr (ihr Licht steckt in der Lichtrechnung)
 const schilder = schilderAnlegen(szene, SCHILDER, licht); materialien.neonblau.visible = false; for (const n of ['neonrot', 'neonblau', 'fussrot']) { materialien[n].emissiveIntensity = 0; materialien[n].color.set(0x08080a); }
 // Bildaufbau: Straße -> Leuchten um helle Stellen (Laternen, Leuchtschrift, Ampeln)

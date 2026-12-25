@@ -38,4 +38,13 @@ export function autoBauen(bau, a, nr) {
     for (let i = 0; i < 10; i++) { const q = i / 10 * 2 * Math.PI + 0.2; bau.stab('felge', P(x + Math.cos(q) * 0.04, 0.325 + Math.sin(q) * 0.04, z + e * 0.045), P(x + Math.cos(q) * 0.2, 0.325 + Math.sin(q) * 0.2, z + e * 0.045), 0.02, 0.022, new THREE.Vector3(s * e, 0, c * e)); } }
   kiste('stoss', 0, 0.42, 0, 3.9, 0.34, 1.3); for (const v of [-1, 1]) { kiste('stoss', v * (H - 0.06), 0.52, 0, 0.1, 0.22, 1.36); kiste('kennzeichen', v * (H + 0.008), 0.5, 0, 0.012, 0.15, 0.32); }
   for (const e of [-1, 1]) { for (const x of [-0.12, 0.98]) kiste('griff', x, g - 0.13, e * (W / 2 + 0.002), 0.16, 0.028, 0.025); const sp = new THREE.SphereGeometry(1, 20, 14), sq = sp.attributes.position, eck = v => Math.sign(v) * Math.abs(v) ** 0.55; for (let i = 0; i < sq.count; i++) sq.setXYZ(i, eck(sq.getX(i)), eck(sq.getY(i)), eck(sq.getZ(i))); sp.computeVertexNormals(); sp.scale(0.055, 0.062, 0.1); bau.dazu(lack, sp, an(p.a + 0.42, g + 0.08, e * (W / 2 + 0.06))); kiste('stoss', p.a + 0.42, g + 0.02, e * (W / 2 - 0.05), 0.05, 0.03, 0.16);
-  }}
+  }
+  // Kleinteile: Zierleiste unter den Scheiben, Scheibenwischer, Lufteinlass und Grillstreben, Auspuff, Spiegelglas, Bremsscheiben, Schweller
+  for (const e of [-1, 1]) { const zl = e * (W / 2 - 0.083); let vor = null; for (let i = 0; i <= 8; i++) { const x = p.a + 0.32 + (p.b - p.a - 0.6) * i / 8, q = P(x, g - 0.012, zl); if (vor) bau.stab('felge', vor, q, 0.012, 0.014); vor = q; }
+    kiste('stoss', 0, 0.3, e * (W / 2 - 0.05), 2.02, 0.07, 0.06); bau.dazu('lichtaus', new THREE.CircleGeometry(0.045, 14), an(p.a + 0.482, g + 0.08, e * (W / 2 + 0.06)).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)));
+    for (const v of [-1, 1]) { const z = e * (W / 2 - 0.115); bau.rohr('griff', P(v * xr, 0.325, z + e * 0.028), P(v * xr, 0.325, z + e * 0.036), 0.15, 0.15, 24); kiste('stoss', v * xr + 0.1, 0.38, z + e * 0.036, 0.06, 0.12, 0.02); } }
+  for (const lz of [-0.42, 0.18]) { const xa = p.a + 0.1, q = [P(xa, g + 0.012, lz), P(xa + 0.17, g + 0.012 + 0.17 * (p.dach(p.a + 0.3) - g) / 0.3, lz + 0.5)]; bau.stab('stoss', q[0], q[1], 0.014, 0.02); }
+  for (let i = 0; i < 4; i++) kiste('felge', -H + 0.012, 0.572 + i * 0.034, 0, 0.02, 0.008, 0.7); kiste('stoss', -H + 0.01, 0.37, 0, 0.03, 0.08, 1.0); for (const e of [-1, 1]) { bau.rohr('lichtaus', P(-H + 0.05, 0.4, e * 0.62), P(-H + 0.012, 0.4, e * 0.62), 0.045, 0.045, 14); }
+  bau.rohr('griff', P(H - 0.12, 0.27, 0.52), P(H + 0.015, 0.27, 0.52), 0.032, 0.032, 14); bau.rohr('stoss', P(H + 0.012, 0.27, 0.52), P(H + 0.017, 0.27, 0.52), 0.026, 0.026, 14); kiste('stoss', H - 0.02, 0.36, 0, 0.05, 0.1, 1.2);
+  for (const v of [-1, 1]) { const x = v * (H + 0.006); for (const e of [-1, 1]) { kiste('griff', x, 0.5 + e * 0.078, 0, 0.018, 0.008, 0.335); kiste('griff', x, 0.5, e * 0.164, 0.018, 0.16, 0.008); } }
+}

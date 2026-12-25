@@ -2,7 +2,7 @@
 // gezeichnet wird mit den Schriften des Rechners, darum stimmt jeder Buchstabe. Keine echten Marken oder Logos.
 import * as THREE from 'three';
 import { texture, uv, time, float, vec3, sin, step, fract, uniform, mix } from 'three/tsl';
-import { WOERTER } from './woerter.js';
+import { WOERTER, ladenPlan } from './woerter.js';
 import { gitterLicht } from './licht.js';
 
 const RUND = '"Arial Rounded MT Bold", "Trebuchet MS", Verdana, Arial, sans-serif', GERADE = '"Arial Narrow", "Franklin Gothic Medium", Arial, sans-serif', FEIN = 'Georgia, "Times New Roman", serif', FETT = 'Impact, "Arial Black", Arial, sans-serif';
@@ -56,20 +56,17 @@ function figur() {
 export const geh = [uniform(0), uniform(0)], hand = [uniform(1), uniform(1)];
 
 export function schilderAnlegen(szene, SCHILDER, licht) {
-  const gruppe = new THREE.Group(), fertig = new Map(), platte = new THREE.PlaneGeometry(1, 1); let ladenNr = 0; gruppe.name = 'schilder'; const benutzt = new Map(), handBild = hand_(), figurBild = figur(), dunkel = new THREE.MeshBasicNodeMaterial({ color: 0x050506 }), hellStoff = new THREE.MeshBasicNodeMaterial(); hellStoff.colorNode = vec3(1.5, 1.0, 0.5);
+  const gruppe = new THREE.Group(), fertig = new Map(), platte = new THREE.PlaneGeometry(1, 1); gruppe.name = 'schilder'; const handBild = hand_(), figurBild = figur();
   const leuchtend = (c, kraft, flackern = false) => { const t = bild(c), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), probe = texture(t, uv());
     const an = flackern ? step(0.035, fract(sin(time.mul(0.37).floor().mul(91.7)).mul(437.5))).mul(0.25).add(0.75).mul(sin(time.mul(377)).mul(0.03).add(0.97)) : sin(time.mul(377)).mul(0.02).add(0.98);
     m.colorNode = probe.rgb.mul(float(kraft)).mul(an); m.opacityNode = probe.a; return m; };
   const gemalt = (c, selbst = 0) => { const t = bild(c), m = new THREE.MeshStandardNodeMaterial({ map: t, roughness: 0.6, metalness: 0 }); m.lightMapNode = gitterLicht(licht); if (selbst) m.emissiveNode = texture(t, uv()).rgb.mul(selbst); return m; };
   const fuss = i => { const h = texture(bild(handBild), uv()).rgb.mul(3.2).mul(hand[i]), f = texture(bild(figurBild), uv()).rgb.mul(2.6), m = new THREE.MeshBasicNodeMaterial(); m.colorNode = mix(h, f, geh[i]); return m; };
-  // Lampe über einem Ladenschild: dunkles Gehäuse an zwei Armen, darunter ein heller Streifen; das Schild selbst wird von oben her heller
-  const lampe = (q, m, t) => { const gr = new THREE.Group(), kasten = new THREE.Mesh(new THREE.BoxGeometry(q.b * 0.82, 0.05, 0.09), dunkel), licht = new THREE.Mesh(new THREE.BoxGeometry(q.b * 0.8, 0.012, 0.05), hellStoff);
-    kasten.position.set(0, q.h / 2 + 0.2, 0.3); licht.position.set(0, q.h / 2 + 0.17, 0.3); gr.add(kasten, licht); for (const e of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.3), dunkel); arm.position.set(e * q.b * 0.36, q.h / 2 + 0.2, 0.15); gr.add(arm); }
-    gr.position.set(...q.p); gr.rotation.y = Math.atan2(q.n[0], q.n[1]); gruppe.add(gr); m.emissiveNode = texture(t, uv()).rgb.mul(uv().y.mul(uv().y).mul(0.3).add(0.03)).mul(vec3(1, 0.85, 0.6)); };
+  // Die Lampen über den Schildern baut ecke.js, ihr Licht steckt in der Lichtrechnung; das Schild selbst wird von oben her noch etwas heller
+  const lampe = (m, t) => { m.emissiveNode = texture(t, uv()).rgb.mul(uv().y.mul(uv().y).mul(0.2).add(0.02)).mul(vec3(1, 0.85, 0.6)); }, plan = new Map(ladenPlan(SCHILDER).map(e => [e.q, e]));
   const stoff = q => {
-    if (q.art === 'laden') {   // jeder Name höchstens einmal je Straßenviertel und höchstens zweimal im Ganzen; die übrigen Tafeln bleiben leer (Laden aufgegeben)
-      const nr = ladenNr++, viertel = (q.p[0] > 0 ? 1 : 0) + (q.p[2] > 0 ? 2 : 0); let text = WOERTER.laeden[(nr * 3) % WOERTER.laeden.length]; const schon = benutzt.get(text) || [];
-      if (schon.length >= 2 || schon.includes(viertel)) text = ''; else benutzt.set(text, [...schon, viertel]); const m = gemalt(laden(text, q.b, q.h, nr)); if (text && nr % 3 !== 2) lampe(q, m, m.map); return m; }
+    if (q.art === 'laden') {
+      const { nr, text, lampe: an } = plan.get(q), m = gemalt(laden(text, q.b, q.h, nr)); if (an) lampe(m, m.map); return m; }
     if (q.art === 'hand') { const i = q.n[0] ? 0 : 1; if (!fertig.has('hand' + i)) fertig.set('hand' + i, fuss(i)); return fertig.get('hand' + i); }
     if (fertig.has(q.art)) return fertig.get(q.art);
     const m = q.art === 'neonDiner' ? leuchtend(neon(WOERTER.neonDiner, q.b, q.h, '#ff2a1c', '#ffd6c8'), 4.2) : q.art === 'neonOpen' ? leuchtend(neon(WOERTER.neonOpen, q.b, q.h, '#2f5cff', '#d6e2ff'), 4.2, true) : q.art === 'neonStunden' ? leuchtend(neon(WOERTER.neonStunden, q.b, q.h, '#ff7a1a', '#fff0d0', true), 6)

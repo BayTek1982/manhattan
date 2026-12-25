@@ -1,8 +1,9 @@
 // Baut die Straßenecke als Rohbau: Fahrbahn, Gehwege, Häuser als Kästen mit Fensterraster, Masten, Autos, Absperrungen, Kulisse.
 import * as THREE from 'three';
-import { M, HAEUSER, TREPPE, LATERNEN, AMPELN, FUSSAMPELN, HYDRANTEN, EIMER, GULLYS, AUTOS, AUTO, zufall } from './masse.js';
+import { M, HAEUSER, TREPPE, LATERNEN, AMPELN, FUSSAMPELN, HYDRANTEN, EIMER, BAEUME, SAECKE, KAESTEN, RAEDER, KEGEL, GULLYS, AUTOS, AUTO, zufall } from './masse.js';
 import { dinerBauen } from './diner.js';
 import { autoBauen } from './auto.js';
+import { ladenPlan } from './woerter.js';
 const A = M.av, Q = M.qu, G = M.grund, R = M.eckradius, W = M.welt, E = M.ende, B = M.bord;
 
 const liegend = (x, y, z) => new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(x, y, z);   // Form in (x, -z) wird zur Platte, Dicke nach oben
@@ -173,11 +174,48 @@ function strassenmoebel(bau) {
     r([0, 0.5, 0], [zur[0] * 0.2, 0.5, zur[1] * 0.2], 0.07); r([zur[0] * 0.18, 0.5, zur[1] * 0.18], [zur[0] * 0.23, 0.5, zur[1] * 0.23], 0.085, 0.085, 8);
   }
   for (const p of EIMER) {   // Papierkorb aus Drahtgitter: dunkler Einsatz, 18 Stäbe, drei Ringe
-    bau.rohr('eimer', [p.x, B, p.z], [p.x, 0.98, p.z], 0.2, 0.265, 16); bau.rohr('eimer', [p.x, B, p.z], [p.x, B + 0.04, p.z], 0.23, 0.23, 16);
+    bau.rohr('eimer', [p.x, B, p.z], [p.x, 0.86, p.z], 0.2, 0.255, 16);
+    { const rz = zufall(Math.round(p.x * 91 + p.z * 7 + 900)), n = 72, pos = [], idx = [], prof = [[0.225, 0.8], [0.262, 0.97], [0.285, 1.055], [0.312, 1.06], [0.322, 1.02], [0.318, 0.93]];   // Tüte, über den Rand geschlagen und in Falten gelegt
+      prof.forEach(([r, y], k) => { for (let j = 0; j <= n; j++) { const w = j / n * 2 * Math.PI, f = Math.sin(w * 13 + k * 0.5) * 0.006 + Math.sin(w * 5 + k) * 0.007; pos.push(p.x + Math.cos(w) * (r + f * (k > 1 ? 1.4 : 0.6)), y + (k === 5 ? Math.sin(w * 4 + 1) * 0.045 + Math.sin(w * 9) * 0.02 : f * 0.6), p.z + Math.sin(w) * (r + f * (k > 1 ? 1.4 : 0.6))); } });
+      for (let k = 0; k < prof.length - 1; k++) for (let j = 0; j < n; j++) { const a = k * (n + 1) + j, b = a + n + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); bau.dazu('sack', g);
+      for (let i = 0; i < 11; i++) { const w = rz() * 6.28, r = rz() * 0.16, q = new THREE.IcosahedronGeometry(0.05 + rz() * 0.03, 3), v = q.attributes.position; for (let k = 0; k < v.count; k++) { const h = Math.abs(Math.sin(v.getX(k) * 151 + v.getY(k) * 97 + v.getZ(k) * 61)), s = 0.72 + h * 0.45; v.setXYZ(k, v.getX(k) * s, v.getY(k) * s, v.getZ(k) * s); } q.computeVertexNormals(); bau.dazu(['karton', 'kegelweiss', 'sack', 'karton'][i % 4], q, new THREE.Matrix4().makeTranslation(p.x + Math.cos(w) * r, 0.9 + rz() * 0.07, p.z + Math.sin(w) * r)); }
+      bau.drehkoerper('kegelweiss', [[0.028, 0], [0.04, 0.11], [0.042, 0.112], [0.038, 0.105], [0, 0.02]], p.x + 0.07, 0.95, p.z - 0.05, 18); } bau.rohr('eimer', [p.x, B, p.z], [p.x, B + 0.04, p.z], 0.23, 0.23, 16);
     for (let i = 0; i < 18; i++) { const w = i / 18 * 2 * Math.PI; bau.stab('gitter', [p.x + Math.cos(w) * 0.225, B, p.z + Math.sin(w) * 0.225], [p.x + Math.cos(w) * 0.295, 1.04, p.z + Math.sin(w) * 0.295], 0.022, 0.012); }
-    for (const [yy, rr] of [[0.45, 0.252], [0.75, 0.275], [1.03, 0.3]]) bau.rohr('gitter', [p.x, yy, p.z], [p.x, yy + 0.035, p.z], rr, rr + 0.003, 18);
+    for (const [yy, rr] of [[0.45, 0.252], [0.75, 0.275], [1.03, 0.3]]) bau.dazu('gitter', new THREE.TorusGeometry(rr, 0.012, 6, 40), new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(p.x, yy + 0.017, p.z));
   }
-  AUTOS.forEach((a, nr) => autoBauen(bau, a, nr));
+  AUTOS.forEach((a, nr) => autoBauen(bau, a, nr)); BAEUME.forEach((p, i) => baum(bau, p, zufall(301 + i * 17))); SAECKE.forEach((p, i) => muell(bau, p, zufall(77 + i * 13)));
+}
+
+// Kahler Winterbaum: jeder Ast teilt sich in dünnere, die Zweige biegen sich nach oben; unten die Baumscheibe mit niedrigem Eisengitter
+function baum(bau, p, rz) {
+  const ast = (a, d, l, r, tiefe) => {   // ein Ast ist ein durchgehender Schlauch, damit keine Ringe an den Biegungen entstehen
+    const n = [2, 3, 4, 6, 9][tiefe], ringe = [[a.clone(), d.clone(), r]], ab = []; let q = a.clone(), w = d.clone(), rr = r;
+    for (let i = 0; i < n; i++) { w = w.clone().add(new THREE.Vector3(rz() - 0.5, (rz() - 0.35) * 0.6 + 0.08, rz() - 0.5).multiplyScalar(tiefe > 3 ? 0.13 : 0.3)).normalize(); q = q.clone().addScaledVector(w, l / n); rr *= tiefe > 3 ? 0.965 : 1 - 0.42 / n; ringe.push([q, w, rr]); if (tiefe > 0 && tiefe < 4 && i < n - 1 && i > 0 && rz() < 0.7) ab.push([q, w, l * (0.4 + rz() * 0.25), rr * 0.55, tiefe - 1]); }
+    schlauch(ringe, [3, 4, 5, 8, 14][tiefe], tiefe > 3);
+    for (const s of ab) seite(...s);
+    if (tiefe > 0) { const m = tiefe > 3 ? 5 : tiefe > 2 ? 3 : 2; for (let i = 0; i < m; i++) seite(q, w, l * (tiefe > 3 ? 0.62 : 0.72) * (0.8 + rz() * 0.35), rr * (tiefe > 3 ? 0.55 : 0.68), tiefe - 1, i / m * 6.28 + rz() * 0.8); }
+  };
+  const schlauch = (ringe, k, stamm) => {
+    const pos = [], uv = [], idx = [], x = new THREE.Vector3(1, 0, 0), h1 = rz() * 6.28; let lang = 0;
+    ringe.forEach(([p0, w, r], i) => { if (i) lang += p0.distanceTo(ringe[i - 1][0]); const u = x.clone().addScaledVector(w, -x.dot(w)).normalize(), v = new THREE.Vector3().crossVectors(w, u);
+      for (let j = 0; j <= k; j++) { const a = j / k * Math.PI * 2, f = r * (stamm ? 1 + Math.sin(a * 3 + h1 + lang) * 0.05 + (i === 0 ? 0.35 : i === 1 ? 0.08 : 0) : 1), t = p0.clone().addScaledVector(u, Math.cos(a) * f).addScaledVector(v, Math.sin(a) * f); pos.push(t.x, t.y, t.z); uv.push(a * r, lang); } });
+    for (let i = 0; i < ringe.length - 1; i++) for (let j = 0; j < k; j++) { const a = i * (k + 1) + j, b = a + 1, c = a + k + 1; idx.push(a, b, c, b, c + 1, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); bau.dazu('rinde', g);
+  };
+  const seite = (a, w, l, r, tiefe, phi = rz() * 6.28) => { const quer = new THREE.Vector3(Math.cos(phi), 0, Math.sin(phi)); ast(a, w.clone().addScaledVector(quer, 0.55 + rz() * 0.35).normalize(), l, r, tiefe); };
+  ast(new THREE.Vector3(p.x, B, p.z), new THREE.Vector3((rz() - 0.5) * 0.08, 1, (rz() - 0.5) * 0.08), 2.7, 0.095 + rz() * 0.025, 4);
+  bau.box('erde', p.x, B + 0.012, p.z, 1.1, 0.03, 1.5); for (const e of [-1, 1]) { for (const y of [0.18, 0.4]) { bau.box('eisen', p.x + e * 0.57, B + y, p.z, 0.02, 0.02, 1.56); bau.box('eisen', p.x, B + y, p.z + e * 0.78, 1.14, 0.02, 0.02); } for (let i = 0; i <= 10; i++) bau.box('eisen', p.x + e * 0.57, B + 0.2, p.z - 0.78 + i * 0.156, 0.012, 0.4, 0.012); for (let i = 0; i <= 7; i++) bau.box('eisen', p.x - 0.57 + i * 0.163, B + 0.2, p.z + e * 0.78, 0.012, 0.4, 0.012); }
+}
+// Schwarze Müllsäcke: ausgebeulte Kugeln mit Falten zum Knoten hin, daneben flach gelegte Kartons
+function muell(bau, p, rz) {
+  const laengs = Math.abs(p.x) < A.halb;   // an der Avenue liegen sie hintereinander entlang z
+  for (let i = 0; i < p.n; i++) {
+    const oben = i >= Math.ceil(p.n * 0.7), j = oben ? i - Math.ceil(p.n * 0.7) + 0.5 : i, u = (j - Math.ceil(p.n * 0.7) / 2 + 0.5) * 0.42, v = (i % 2 - 0.5) * 0.36, r = 0.27 + rz() * 0.07, g = new THREE.SphereGeometry(1, 56, 34), q = g.attributes.position, f = [0, 1, 2, 3, 4, 5].map(() => rz() * 6.28), nf = 7 + Math.floor(rz() * 5);
+    for (let k = 0; k < q.count; k++) { const x = q.getX(k), y = q.getY(k), z = q.getZ(k), w = Math.atan2(z, x), h = (y + 1) / 2, beule = Math.sin(w * 2 + h * 3 + f[0]) * 0.09 + Math.sin(w * 3 - h * 5 + f[1]) * 0.07 + Math.sin(w * 5 + h * 8 + f[2]) * 0.04, zug = Math.abs(Math.sin(w * nf / 2 + f[3] + Math.sin(h * 4 + f[4]) * 0.8)), knick = Math.abs(Math.sin(w * 8 + h * 17 + f[5])) * 0.035;
+      const rad = Math.sqrt(x * x + z * z), s = 1 + beule + (zug - 0.6) * 0.17 * h * h - knick, dach = h > 0.9 ? 0.12 : 1; let yy = Math.max(-0.7, y * 0.86 + beule * 0.4); if (h > 0.9) yy = 0.62 + (h - 0.9) * 3.6; q.setXYZ(k, x * s * (dach < 1 ? (h > 0.97 ? 0.75 : 0.3) : 1), yy, z * s * (dach < 1 ? (h > 0.97 ? 0.75 : 0.3) : 1)); }
+    g.computeVertexNormals(); g.scale(r, r * 0.95, r); const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((rz() - 0.5) * 0.35, rz() * 6.28, (rz() - 0.5) * 0.35)); m.setPosition(p.x + (laengs ? v : u), B + r * 0.68 + (oben ? 0.3 : 0), p.z + (laengs ? u : v)); bau.dazu('sack', g, m);
+  }
+  const e = Math.ceil(p.n * 0.7) * 0.21 + 0.18; for (let i = 0; i < 3; i++) bau.box('karton', p.x + (laengs ? rz() * 0.1 : e), B + 0.03 + i * 0.022, p.z + (laengs ? e : rz() * 0.1), 0.5 + rz() * 0.2, 0.018, 0.45 + rz() * 0.2, 0, rz() * 0.5, 0);
 }
 
 // Hinter den Absperrungen: Straßensperren mit Warnlampen, Häuser, Laternen und Ampeln der weiteren Straßen, Hochhäuser im Dunst
@@ -206,4 +244,27 @@ function kulisse(bau) {
   }
 }
 
-export function eckeBauen(bau) { boden(bau); haeuser(bau); strassenmoebel(bau); kulisse(bau); return bau; }
+// Lampen über den Ladenschildern: dunkles Gehäuse an zwei Armen, darunter ein Leuchtstreifen, der Schild, Wand und Gehweg anstrahlt
+function schildlampen(bau) {
+  for (const { q, lampe } of ladenPlan(SCHILDER)) if (lampe) { const [nx, nz] = q.n, quer = !!nx, x = q.p[0] + nx * 0.3, z = q.p[2] + nz * 0.3, y = q.p[1] + q.h / 2, k = (m, yy, b, h, d) => bau.box(m, x, yy, z, quer ? d : b, h, quer ? b : d);
+    k('stoss', y + 0.2, q.b * 0.82, 0.05, 0.09); k('schildlicht', y + 0.168, q.b * 0.8, 0.014, 0.05); for (const e of [-1, 1]) bau.stab('stoss', [x + (quer ? 0 : e * q.b * 0.36), y + 0.2, z + (quer ? e * q.b * 0.36 : 0)], [x - nx * 0.3 + (quer ? 0 : e * q.b * 0.36), y + 0.2, z - nz * 0.3 + (quer ? e * q.b * 0.36 : 0)], 0.025, 0.025); }
+}
+function kleinkram(bau) {
+  for (const p of KAESTEN) {   // Zeitungskasten: Fuß, Kasten mit schrägem Dach, Fenster zum Gehweg, Griff und Münzkasten
+    const s = Math.sign(p.x), f = 'kasten' + p.farbe, B2 = B + 0.42; bau.box('stoss', p.x, B + 0.02, p.z, 0.38, 0.04, 0.4); bau.box('stoss', p.x, B + 0.2, p.z, 0.12, 0.4, 0.12); bau.box(f, p.x, B2 + 0.3, p.z, 0.4, 0.6, 0.46); bau.box(f, p.x - s * 0.01, B2 + 0.63, p.z, 0.44, 0.07, 0.48, 0, 0, s * 0.1);
+    bau.box('fenster', p.x + s * 0.203, B2 + 0.33, p.z, 0.012, 0.36, 0.36); for (const e of [-1, 1]) { bau.box(f, p.x + s * 0.208, B2 + 0.33 + e * 0.19, p.z, 0.02, 0.025, 0.4); bau.box(f, p.x + s * 0.208, B2 + 0.33, p.z + e * 0.19, 0.02, 0.4, 0.025); }
+    bau.rohr('griff', [p.x + s * 0.24, B2 + 0.55, p.z - 0.1], [p.x + s * 0.24, B2 + 0.55, p.z + 0.1], 0.01, 0.01, 8); bau.box('stoss', p.x + s * 0.02, B2 + 0.74, p.z - 0.13, 0.16, 0.16, 0.14); }
+  for (const p of KEGEL) { bau.box('kegel', p.x, 0.02, p.z, 0.38, 0.04, 0.38); bau.drehkoerper('kegel', [[0.15, 0.04], [0.122, 0.18], [0.102, 0.28]], p.x, 0, p.z, 24); bau.drehkoerper('kegelweiss', [[0.103, 0.28], [0.074, 0.42]], p.x, 0, p.z, 24); bau.drehkoerper('kegel', [[0.074, 0.42], [0.063, 0.48]], p.x, 0, p.z, 24); bau.drehkoerper('kegelweiss', [[0.064, 0.48], [0.05, 0.55]], p.x, 0, p.z, 24); bau.drehkoerper('kegel', [[0.05, 0.55], [0.03, 0.68], [0.024, 0.7], [0, 0.7]], p.x, 0, p.z, 24); }
+  RAEDER.forEach((p, nr) => {   // Fahrrad: zwei Laufräder mit Speichen, Rahmen aus Rohren, Lenker, Sattel, Kette
+    const q = (u, y, v = 0) => p.l === 'x' ? [p.x + u, B + y, p.z + v] : [p.x + v, B + y, p.z + u], r = (m, a, b, d = 0.014) => bau.rohr(m, a, b, d, d, 8), dreh = p.l === 'x' ? 0 : Math.PI / 2, f = nr ? 'kasten3' : 'kasten1', c = [-0.08, 0.28], s1 = [-0.24, 0.8], h1 = [0.4, 0.82], h2 = [0.44, 0.7];
+    for (const u of [-0.52, 0.54]) { const m = new THREE.Matrix4().makeRotationY(dreh).setPosition(...q(u, 0.34)); bau.dazu('reifen', new THREE.TorusGeometry(0.325, 0.017, 8, 40), m.clone()); bau.dazu('felge', new THREE.TorusGeometry(0.303, 0.009, 6, 40), m.clone()); r('griff', q(u, 0.34, -0.05), q(u, 0.34, 0.05), 0.02); for (let i = 0; i < 20; i++) { const w = i / 20 * 6.283, w2 = w + (i % 2 ? 0.35 : -0.35); bau.stab('felge', q(u + Math.cos(w2) * 0.02, 0.34 + Math.sin(w2) * 0.02, i % 2 ? 0.03 : -0.03), q(u + Math.cos(w) * 0.3, 0.34 + Math.sin(w) * 0.3), 0.003, 0.003); } }
+    r(f, q(...c), q(...s1)); r(f, q(...c), q(...h2), 0.017); r(f, q(...s1), q(...h1)); r(f, q(...h1), q(...h2), 0.018); for (const v of [-0.045, 0.045]) { r(f, q(c[0], c[1], v * 0.6), q(-0.52, 0.34, v), 0.009); r(f, q(-0.22, 0.74, v * 0.4), q(-0.52, 0.34, v), 0.008); r(f, q(0.445, 0.69, v), q(0.54, 0.34, v), 0.011); }
+    r('griff', q(...s1), q(-0.28, 0.95), 0.012); bau.kasten('reifen', new THREE.SphereGeometry(1, 16, 10), [1, 1, 1], new THREE.Matrix4().makeRotationY(dreh).scale(new THREE.Vector3(0.14, 0.035, 0.07)).setPosition(...q(-0.29, 0.97))); r('griff', q(...h1), q(0.38, 0.95), 0.012); r('stoss', q(0.42, 0.97, -0.28), q(0.42, 0.97, 0.28), 0.011); for (const v of [-1, 1]) r('reifen', q(0.42, 0.97, v * 0.28), q(0.36, 0.97, v * 0.3), 0.016);
+    r('felge', q(c[0], c[1], 0.05), q(c[0], c[1], 0.056), 0.085); r('stoss', q(-0.08, 0.36, 0.053), q(-0.52, 0.37, 0.053), 0.005); r('stoss', q(-0.08, 0.2, 0.053), q(-0.52, 0.31, 0.053), 0.005); r('stoss', q(-0.08, 0.28, 0.07), q(0.02, 0.15, 0.07), 0.01); r('stoss', q(-0.08, 0.28, -0.06), q(-0.18, 0.41, -0.06), 0.01); r('stoss', q(0.02, 0.15, 0.07), q(0.02, 0.15, 0.16), 0.014); r('stoss', q(-0.18, 0.41, -0.06), q(-0.18, 0.41, -0.15), 0.014); });
+  // Kellerluken aus Stahl vor Läden und Löschwasser-Anschlüsse an der Hauswand
+  for (const vx of [1, -1]) for (const vz of [1, -1]) for (const i of [1, 2, 3]) { const z = vz * (Q.halb + i * G + 1.6), x = vx * (A.halb - 1.05), zb = vz * (Q.halb + i * G + 0.12), xw = vx * A.halb;
+    if ((i + (vx > 0) + 2 * (vz > 0)) % 2) { bau.box('eisen', x, B + 0.012, z, 1.62, 0.03, 1.82); for (const e of [-1, 1]) { bau.box('luke', x, B + 0.032, z + e * 0.44, 1.5, 0.022, 0.86); bau.box('griff', x - vx * 0.5, B + 0.05, z + e * 0.08, 0.16, 0.014, 0.02); for (const g of [-0.5, 0.5]) bau.rohr('eisen', [x + g - 0.06, B + 0.045, z + e * 0.87], [x + g + 0.06, B + 0.045, z + e * 0.87], 0.014, 0.014, 8); } }
+    else { bau.rohr('messing', [xw, 0.95, zb], [xw - vx * 0.05, 0.95, zb], 0.16, 0.16, 24); bau.rohr('messing', [xw - vx * 0.04, 0.95, zb], [xw - vx * 0.14, 0.95, zb], 0.06, 0.06, 14); for (const e of [-1, 1]) { bau.rohr('messing', [xw - vx * 0.12, 0.95, zb], [xw - vx * 0.22, 0.93, zb + e * 0.1], 0.045, 0.045, 14); bau.rohr('hydrant', [xw - vx * 0.215, 0.931, zb + e * 0.095], [xw - vx * 0.26, 0.922, zb + e * 0.135], 0.056, 0.056, 14); } } }
+}
+
+export function eckeBauen(bau) { boden(bau); haeuser(bau); schildlampen(bau); strassenmoebel(bau); kleinkram(bau); kulisse(bau); return bau; }

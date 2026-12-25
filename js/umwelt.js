@@ -39,4 +39,4 @@ export const lampenDunst = grund => Fn(() => {
 })();
 // Wie ein Foto bei Nacht: Ränder etwas dunkler, feines Korn, Schatten leicht ins Blaue
 export const foto = farbe => Fn(() => { const c = farbe.rgb.toVar(), s = screenUV.sub(0.5), rand = smoothstep(0.35, 0.95, length(s.mul(vec2(1.15, 1)))).mul(0.42).oneMinus(), korn = fract(sin(dot(screenUV.mul(vec2(1917, 1081)).add(fract(time).mul(37)), vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5);
-  const hell = dot(c, vec3(0.2126, 0.7152, 0.0722)); c.assign(mix(vec3(hell), c, 1.2).max(0)); c.mulAssign(hell.max(0).div(0.05).pow(0.16).clamp(0.72, 1.18)); return vec4(c.mul(rand).mul(korn.mul(0.07).add(1)).add(korn.mul(0.0012)).max(0), 1); })();
+  const hell = dot(c, vec3(0.2126, 0.7152, 0.0722)); c.assign(mix(vec3(hell), c, 1.2).max(0)); c.mulAssign(hell.max(0).div(0.05).pow(0.12).clamp(0.82, 1.16)); return vec4(c.mul(rand).mul(korn.mul(0.07).add(1)).add(korn.mul(0.0012)).max(0), 1); })();

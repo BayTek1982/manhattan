@@ -77,6 +77,12 @@ export const AMPELN = [
 export const FUSSAMPELN = [{ x: -eckeX, z: eckeZ }, { x: -eckeX, z: -eckeZ }];   // an den beiden Ecken ohne Ampelmast; an den anderen hängt die Fußgänger-Ampel am Mast
 export const HYDRANTEN = [{ x: -kante + 0.15, z: 12.2 }, { x: -30, z: kanteQ - 0.15 }];
 export const EIMER = [{ x: -(A.fahrbahn + 0.9), z: 9.9 }, { x: A.fahrbahn + 1.0, z: -9.9 }];
+// Kahle Straßenbäume am Bordstein der Avenue und Müllsäcke, die nachts zur Abholung an der Straße stehen
+export const BAEUME = [{ x: kante + 0.35, z: -19.5 }, { x: kante + 0.35, z: -34 }, { x: -kante - 0.35, z: -17 }, { x: -kante - 0.35, z: -36 }, { x: kante + 0.35, z: 18 }, { x: kante + 0.35, z: 36 }, { x: -kante - 0.35, z: 21 }, { x: -kante - 0.35, z: 33 }];
+export const SAECKE = [{ x: kante + 0.25, z: -25.5, n: 7 }, { x: -kante - 0.25, z: 27.5, n: 6 }, { x: 45.5, z: -(kanteQ + 0.15), n: 5 }, { x: -20.5, z: -(kanteQ + 0.15), n: 5 }];
+export const KAESTEN = [-12.7, -13.3, -13.9].map((z, i) => ({ x: kante + 0.3, z, farbe: i + 1 })).concat([{ x: -kante - 0.3, z: 11.0, farbe: 2 }]);   // Zeitungskästen ohne Schrift
+export const RAEDER = [{ x: -kante - 0.22, z: 15.75, l: 'z' }, { x: 35.7, z: kanteQ + 0.1, l: 'x' }];   // angeschlossene Fahrräder an Laternen
+export const KEGEL = [{ x: M.dampf.x + 0.95, z: M.dampf.z + 0.5 }, { x: M.dampf.x - 0.8, z: M.dampf.z + 0.85 }, { x: M.dampf.x - 0.1, z: M.dampf.z - 1.05 }];   // Leitkegel um den dampfenden Gully
 export const GULLYS = [{ ...M.dampf }, { x: 3.2, z: -1.5 }, { x: 1.5, z: 24 }, { x: -2, z: -27 }, { x: 26, z: 1.2 }, { x: -33, z: -0.8 }];
 // Geparkte Autos: Mitte, Fahrtrichtung ('z' Avenue, 'x' Querstraße), Lackfarbe 1 bis 3
 const pa = A.fahrbahn - M.parken / 2, pq = Q.fahrbahn - M.parken / 2;
@@ -100,6 +106,10 @@ export function hindernisse() {
   for (const p of AMPELN) kreis('Ampelmast', p.x, p.z, 0.14, 7);
   for (const p of FUSSAMPELN) kreis('Fußgänger-Ampel', p.x, p.z, 0.08, 3);
   for (const p of HYDRANTEN) kreis('Hydrant', p.x, p.z, 0.2, 0.95);
+  for (const p of BAEUME) { kreis('Baum', p.x, p.z, 0.2, 7); kasten('Baumgitter', p.x - 0.58, p.x + 0.58, p.z - 0.79, p.z + 0.79, 1.2); }   // höher als ein Sprung
+  for (const p of SAECKE) kreis('Müllsäcke', p.x, p.z, 0.75, 0.75);
+  for (const p of KAESTEN) kasten('Zeitungskasten', p.x - 0.23, p.x + 0.23, p.z - 0.25, p.z + 0.25, 1.25); for (const p of KEGEL) kreis('Leitkegel', p.x, p.z, 0.18, 1.2);
+  for (const p of RAEDER) { const a = p.l === 'x' ? 0.9 : 0.2, b = p.l === 'x' ? 0.2 : 0.9; kasten('Fahrrad', p.x - a, p.x + a, p.z - b, p.z + b, 1.2); }
   for (const p of EIMER) kreis('Mülleimer', p.x, p.z, 0.3, 1.1);
   for (const a of AUTOS) { const hx = (a.l === 'x' ? AUTO.laenge : AUTO.breite) / 2, hz = (a.l === 'x' ? AUTO.breite : AUTO.laenge) / 2; kasten('Auto', a.x - hx, a.x + hx, a.z - hz, a.z + hz, AUTO.hoehe); }
   return l;

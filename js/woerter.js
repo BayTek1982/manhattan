@@ -9,3 +9,8 @@ export const WOERTER = {
   einbahn: 'ONE WAY',            // Einbahnstraße
   parken: 'NO PARKING',          // Parken verboten
 };
+// Welcher Laden trägt welchen Namen, und wo brennt eine Lampe über dem Schild? Jeder Name höchstens einmal je Straßenviertel und höchstens zweimal im Ganzen; die übrigen Tafeln bleiben leer.
+export function ladenPlan(schilder) {
+  const benutzt = new Map(); return schilder.filter(q => q.art === 'laden').map((q, nr) => { const viertel = (q.p[0] > 0 ? 1 : 0) + (q.p[2] > 0 ? 2 : 0); let text = WOERTER.laeden[(nr * 3) % WOERTER.laeden.length]; const schon = benutzt.get(text) || [];
+    if (schon.length >= 2 || schon.includes(viertel)) text = ''; else benutzt.set(text, [...schon, viertel]); return { q, nr, text, lampe: !!text && nr % 3 !== 2 }; });
+}
