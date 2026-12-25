@@ -71,7 +71,7 @@ export function schilderAnlegen(szene, SCHILDER, licht) {
     if (q.art === 'hand') { const i = q.n[0] ? 0 : 1; if (!fertig.has('hand' + i)) fertig.set('hand' + i, fuss(i)); return fertig.get('hand' + i); }
     if (fertig.has(q.art)) return fertig.get(q.art);
     const m = q.art === 'neonDiner' ? leuchtend(neon(WOERTER.neonDiner, q.b, q.h, '#ff2a1c', '#ffd6c8'), 4.2) : q.art === 'neonOpen' ? leuchtend(neon(WOERTER.neonOpen, q.b, q.h, '#2f5cff', '#d6e2ff'), 4.2, true) : q.art === 'neonStunden' ? leuchtend(neon(WOERTER.neonStunden, q.b, q.h, '#ff7a1a', '#fff0d0', true), 6)
-      : q.art === 'strasseAve' ? gemalt(blech(WOERTER.strasseAve, q.b, q.h, '#0c5a36', '#f0f0ea', false), 0.012) : q.art === 'strasseQuer' ? gemalt(blech(WOERTER.strasseQuer, q.b, q.h, '#0c5a36', '#f0f0ea', false), 0.012)
+      : q.art.startsWith('strasse') ? gemalt(blech(WOERTER[q.art], q.b, q.h, '#0c5a36', '#f0f0ea', false), 0.012)
       : q.art === 'einbahnR' ? gemalt(einbahn(WOERTER.einbahn, q.b, q.h, true), 0.012) : q.art === 'einbahnL' ? gemalt(einbahn(WOERTER.einbahn, q.b, q.h, false), 0.012) : q.art === 'parken' ? gemalt(parken(WOERTER.parken, q.b, q.h), 0.008) : null;
     if (!m) throw new Error('Unbekanntes Schild: ' + q.art); fertig.set(q.art, m); return m;
   };

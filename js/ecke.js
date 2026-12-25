@@ -166,7 +166,7 @@ function strassenmoebel(bau) {
       else { bau.rohr(m, [ex - 0.125, yy, ez], [ex - 0.14, yy, ez], 0.105, 0.105, 18); bau.box('ampel', ex - 0.22, yy + 0.12, ez, 0.18, 0.015, 0.26); for (const e of [-1, 1]) bau.box('ampel', ex - 0.2, yy + 0.06, ez + e * 0.125, 0.14, 0.12, 0.015); }
     });
     fuss(p.x, p.z + (p.lz > 0 ? -0.3 : 0.3), 2.8);
-    if (!FELDER[p.feld].ix) tafel('strasseAve', p.x, 3.72, p.z + 0.6, [1, 0], 1.0, 0.2); if (!FELDER[p.feld].iz) tafel('strasseQuer', p.x + 0.6, 3.48, p.z, [0, 1], 1.0, 0.2);   // die zweite Avenue und die zweite Querstraße haben noch keinen freigegebenen Namen
+    tafel(FELDER[p.feld].ix ? 'strasseAve2' : 'strasseAve', p.x, 3.72, p.z + 0.6, [1, 0], 1.0, 0.2); tafel(FELDER[p.feld].iz ? 'strasseQuer2' : 'strasseQuer', p.x + 0.6, 3.48, p.z, [0, 1], 1.0, 0.2);
       // Straßenschilder über Kreuz
     tafel(['einbahnR', 'einbahnL'], p.x, 2.25, p.z + (p.lz > 0 ? 0.24 : -0.24), [0, 1], 0.9, 0.3);   // Einbahnstraße: die Querstraße fährt nach Osten
   }
