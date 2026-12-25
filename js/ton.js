@@ -1,5 +1,6 @@
 // Ton, ganz im Browser erzeugt (keine Tondateien): Regen, fernes Stadtrauschen, Summen der Leuchtschrift, Zischen des Dampfes,
 // Schritte auf nassem Boden, Klacken der Ampelschaltung, ab und zu ein Auto in der Ferne. Lautstärke und Richtung folgen dem Besucher.
+import { oertlich } from './masse.js';
 export class Ton {
   // quellen: { neon: [[x, z], …], dampf: [[x, z], …] }
   constructor(quellen) { Object.assign(this, { quellen, an: true, ctx: null, schrittNr: 0, auto: 12, zustand: null, zeit: 0 }); }
@@ -39,7 +40,7 @@ export class Ton {
     const [nv, np] = this.ort(l, this.quellen.neon, 5); z(this.neonLaut.gain, 0.05 * nv); z(this.neonPan.pan, np);
     const [dv, dp] = this.ort(l, this.quellen.dampf, 4); z(this.dampfLaut.gain, 0.16 * dv); z(this.dampfPan.pan, dp);
     const nr = Math.floor(l.weg / 0.75); if (nr !== this.schrittNr) { this.schrittNr = nr; if (l.amBoden) { const s = nr % 2 ? 0.12 : -0.12; this.stoss(500 + Math.random() * 250, 0.09, 0.2, 'lowpass', s); this.stoss(3500 + Math.random() * 1500, 0.13, 0.035, 'highpass', s); } }   // Sohle, dann Spritzer
-    const zu = zustandA > 0.5; if (this.zustand !== null && zu !== this.zustand) { const d = Math.hypot(l.x, l.z); this.stoss(1800, 0.03, 0.25 / (1 + d * d / 60), 'bandpass'); } this.zustand = zu;
+    const zu = zustandA > 0.5; if (this.zustand !== null && zu !== this.zustand) { const d = Math.hypot(...oertlich(l.x, l.z)); this.stoss(1800, 0.03, 0.25 / (1 + d * d / 60), 'bandpass'); } this.zustand = zu;
     this.auto -= dt; if (this.auto < 0) { this.auto = 18 + Math.random() * 30; const seite = Math.random() < 0.5 ? -1 : 1, dauer = 5 + Math.random() * 3, g = this.autoLaut.gain, p = this.autoPan.pan, f = this.autoFilter.frequency;
       g.cancelScheduledValues(t); g.setValueAtTime(0.0001, t); g.linearRampToValueAtTime(0.05, t + dauer * 0.5); g.linearRampToValueAtTime(0.0001, t + dauer); p.setValueAtTime(-0.7 * seite, t); p.linearRampToValueAtTime(0.7 * seite, t + dauer); f.setValueAtTime(700, t); f.linearRampToValueAtTime(1300, t + dauer * 0.5); f.linearRampToValueAtTime(600, t + dauer); }
   }

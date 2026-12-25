@@ -1,8 +1,9 @@
 // Baut die Straßenecke als Rohbau: Fahrbahn, Gehwege, Häuser als Kästen mit Fensterraster, Masten, Autos, Absperrungen, Kulisse.
 import * as THREE from 'three';
-import { M, HAEUSER, TREPPE, LATERNEN, AMPELN, FUSSAMPELN, HYDRANTEN, EIMER, BAEUME, SAECKE, KAESTEN, RAEDER, KEGEL, GULLYS, AUTOS, AUTO, zufall } from './masse.js';
+import { M, HAEUSER, TREPPE, LATERNEN, AMPELN, FUSSAMPELN, HYDRANTEN, EIMER, BAEUME, SAECKE, KAESTEN, RAEDER, KEGEL, GULLYS, AUTOS, FELDER, STADT, RAND, GERUESTE, HELLELAEDEN, aussen, zufall } from './masse.js';
 import { dinerBauen } from './diner.js';
 import { autoBauen } from './auto.js';
+import { ABGANG_LOCH, abgang, geruest } from './erweiterung.js';
 import { ladenPlan } from './woerter.js';
 const A = M.av, Q = M.qu, G = M.grund, R = M.eckradius, W = M.welt, E = M.ende, B = M.bord;
 
@@ -13,20 +14,21 @@ const cx = A.fahrbahn + R, cz = Q.fahrbahn + R;   // Mittelpunkt der Eckrundung
 function boden(bau) {
   const flach = (mat, x0, x1, z0, z1, y = 0) => bau.dazu(mat, new THREE.PlaneGeometry(x1 - x0, z1 - z0), liegend((x0 + x1) / 2, y, (z0 + z1) / 2));
   const kiste = (mat, x0, x1, z0, z1, h) => bau.box(mat, (x0 + x1) / 2, h / 2, (z0 + z1) / 2, Math.abs(x1 - x0), h, Math.abs(z1 - z0));
-  flach('asphaltfern', -W, W, -W, W, -0.03); flach('asphalt', -A.fahrbahn, A.fahrbahn, -E.z, E.z); flach('asphalt', A.fahrbahn, E.x, -Q.fahrbahn, Q.fahrbahn); flach('asphalt', -E.x, -A.fahrbahn, -Q.fahrbahn, Q.fahrbahn);
+  { const g = RAND, f = new THREE.Shape([[g.x0 - W, g.z0 - W], [g.x1 + W, g.z0 - W], [g.x1 + W, g.z1 + W], [g.x0 - W, g.z1 + W]].map(([x, z]) => new THREE.Vector2(x, -z))); f.holes.push(ABGANG_LOCH(0, 0)); bau.dazu('asphaltfern', new THREE.ShapeGeometry(f), liegend(0, -0.03, 0)); }
   const d = M.bordbreite, bogen = (r, n) => Array.from({ length: n + 1 }, (_, i) => { const w = Math.PI + i / n * Math.PI / 2; return [cx + r * Math.cos(w), cz + r * Math.sin(w)]; });   // von der Avenue-Kante zur Querstraßen-Kante
+  for (const F of FELDER) { const { ox, oz } = F; flach('asphalt', ox - A.fahrbahn, ox + A.fahrbahn, oz - E.z, oz + E.z); flach('asphalt', ox + A.fahrbahn, ox + E.x, oz - Q.fahrbahn, oz + Q.fahrbahn); flach('asphalt', ox - E.x, ox - A.fahrbahn, oz - Q.fahrbahn, oz + Q.fahrbahn);
   for (const vx of [1, -1]) for (const vz of [1, -1]) {
-    const o = (a, b) => [Math.min(vx * a, vx * b), Math.max(vx * a, vx * b)], u = (a, b) => [Math.min(vz * a, vz * b), Math.max(vz * a, vz * b)];
+    const o = (a, b) => [ox + Math.min(vx * a, vx * b), ox + Math.max(vx * a, vx * b)], u = (a, b) => [oz + Math.min(vz * a, vz * b), oz + Math.max(vz * a, vz * b)], rand = aussen(F, vx, vz);
     flach('asphalt', ...o(A.fahrbahn, cx), ...u(Q.fahrbahn, cz));   // Fahrbahn in der runden Ecke
     // Gehweg: Stück an der Avenue mit der runden Ecke, Stück an der Querstraße
     const umriss = [...bogen(R - d, 12), [A.halb, Q.fahrbahn + d], [A.halb, E.z], [A.fahrbahn + d, E.z]];
-    bau.extrudiert('gehweg', new THREE.Shape(umriss.map(([a, b]) => new THREE.Vector2(vx * a, -vz * b))), B, liegend(0, 0, 0));
+    { const f = new THREE.Shape(umriss.map(([a, b]) => new THREE.Vector2(vx * a, -vz * b))); if (F.nr === 1 && vx > 0 && vz > 0) f.holes.push(ABGANG_LOCH(ox, oz)); bau.extrudiert('gehweg', f, B, liegend(ox, 0, oz)); }
     kiste('gehweg', ...o(A.halb, E.x), ...u(Q.fahrbahn + d, Q.halb), B);
     // Bordstein: zwei gerade Stücke und der Bogen aus acht kurzen Stücken
     kiste('bordstein', ...o(A.fahrbahn, A.fahrbahn + d), ...u(cz, E.z), B); kiste('bordstein', ...o(cx, E.x), ...u(Q.fahrbahn, Q.fahrbahn + d), B);
-    const mitte = bogen(R - d / 2, 8); for (let i = 0; i < 8; i++) bau.stab('bordstein', [vx * mitte[i][0], B / 2, vz * mitte[i][1]], [vx * mitte[i + 1][0], B / 2, vz * mitte[i + 1][1]], d + 0.02, B);
-    kiste('gehwegfern', ...o(A.fahrbahn, A.halb), ...u(E.z, W), B); kiste('gehwegfern', ...o(E.x, W), ...u(Q.fahrbahn, Q.halb), B);   // hinter den Absperrungen
-  }
+    const mitte = bogen(R - d / 2, 8); for (let i = 0; i < 8; i++) bau.stab('bordstein', [ox + vx * mitte[i][0], B / 2, oz + vz * mitte[i][1]], [ox + vx * mitte[i + 1][0], B / 2, oz + vz * mitte[i + 1][1]], d + 0.02, B);
+    if (rand.z) kiste('gehwegfern', ...o(A.fahrbahn, A.halb), ...u(E.z, W), B); if (rand.x) kiste('gehwegfern', ...o(E.x, W), ...u(Q.fahrbahn, Q.halb), B);   // hinter den Absperrungen
+  } }
   for (const g of GULLYS) bau.dazu('gully', new THREE.CylinderGeometry(0.4, 0.4, 0.016, 24), new THREE.Matrix4().makeTranslation(g.x, 0.008, g.z));
 }
 
@@ -34,14 +36,16 @@ function boden(bau) {
 export const SCHILDER = [];
 
 function haeuser(bau) {
-  const rz = zufall(62); SCHILDER.length = 0;
+  let rz; SCHILDER.length = 0;
   HAEUSER.forEach((h, nr) => {
+    if (h.feld !== HAEUSER[nr - 1]?.feld) rz = zufall(62 + h.feld * 31);   // jedes Feld würfelt für sich
+    const hell = HELLELAEDEN.some(([f, vx, vz, i]) => h.art !== 'quer' && f === h.feld && vx === h.vx && vz === h.vz && Math.abs(h.b0 - Q.halb - i * G) < 0.1), unterGeruest = GERUESTE.some(g => h.art !== 'quer' && g.feld === h.feld && g.vx === h.vx && h.z0 > g.z0 - 0.1 && h.z1 < g.z1 + 0.1);
     const mat = 'ziegel' + h.stein, T0 = 0.22;   // der Hauskörper steht 22 cm hinter der Straßenwand, damit Fenster und Türen in der Wand sitzen
     { const av = h.art !== 'quer', qu = h.art !== 'avenue', x0 = h.x0 + (av && h.vx > 0 ? T0 : 0), x1 = h.x1 - (av && h.vx < 0 ? T0 : 0), z0 = h.z0 + (qu && h.vz > 0 ? T0 : 0), z1 = h.z1 - (qu && h.vz < 0 ? T0 : 0), y0 = h.diner ? M.eg : 0; bau.box(mat, (x0 + x1) / 2, (y0 + h.hoehe) / 2, (z0 + z1) / 2, x1 - x0, h.hoehe - y0, z1 - z0); }
     if (h.diner) dinerBauen(bau, h);
     const seiten = [];   // Straßenseiten: Ursprung, Richtung entlang der Wand, Länge, Richtung nach außen
-    if (h.art !== 'quer') seiten.push({ ox: h.vx * A.halb, oz: h.z0, ux: 0, uz: 1, len: h.z1 - h.z0, nx: -h.vx, nz: 0, laden: true });
-    if (h.art !== 'avenue') seiten.push({ ox: h.x0, oz: h.vz * Q.halb, ux: 1, uz: 0, len: h.x1 - h.x0, nx: 0, nz: -h.vz, laden: h.art === 'ecke' });
+    if (h.art !== 'quer') seiten.push({ ox: h.ox + h.vx * A.halb, oz: h.z0, ux: 0, uz: 1, len: h.z1 - h.z0, nx: -h.vx, nz: 0, laden: true });
+    if (h.art !== 'avenue') seiten.push({ ox: h.x0, oz: h.oz + h.vz * Q.halb, ux: 1, uz: 0, len: h.x1 - h.x0, nx: 0, nz: -h.vz, laden: h.art === 'ecke' });
     for (const s of seiten) {
       const ort = (t, aus) => [s.ox + s.ux * t + s.nx * aus, s.oz + s.uz * t + s.nz * aus], ort3 = (t, y, aus) => { const [x, z] = ort(t, aus); return [x, y, z]; };
       const teil = (m, t, y, b, hh, tief, aus) => { const [x, z] = ort(t, aus); return s.ux ? bau.box(m, x, y, z, b, hh, tief) : bau.box(m, x, y, z, tief, hh, b); };
@@ -61,13 +65,13 @@ function haeuser(bau) {
           for (const f of [0.2, 0.5, 0.8]) { const w = rz(); fenster(w < 0.02 ? 'fernseher' : w < 0.12 ? 'fensterlicht' : 'fenster', t0 + G * f, y0 + 1.75, 1.0, 1.7); if (rz() < 0.09) teil('klima', t0 + G * f, y0 + 1.13, 0.62, 0.4, 0.5, 0.27); }
         }
         if (s.laden) {   // Erdgeschoss mit Laden: Schaufenster links, Tür rechts, darüber das Schildband
-          const teil0 = teil, zurueck = 0.17; if (!h.diner) loch(t0 + 0.36, t0 + G - 0.36, B, B + 3.24);
-          const zu = !h.diner && rz() < 0.4, dach = !h.diner && !zu && rz() < 0.55, tg = t0 + 0.5 + (G - 2.6) / 2, tt = t0 + G - 1.3;
-          teil(h.diner ? 'dinerband' : 'schildband', t0 + G / 2, 3.55, G - 0.5, 0.7, 0.12, 0.06); if (!h.diner) SCHILDER.push({ art: 'laden', p: ort3(t0 + G / 2, 3.55, 0.125), n: [s.nx, s.nz], b: G - 0.7, h: 0.56 }); teil('stein', t0 + G / 2, M.eg - 0.02, G, 0.16, 0.18, 0.07);
+          const teil0 = teil, zurueck = 0.17; if (!h.diner) { loch(t0 + 0.36, t0 + G - 0.36, B, B + 3.24); teil('stein', t0 + G / 2, B + 0.004, G - 0.72, 0.02, 0.22, -0.108); }
+          const zu = !h.diner && rz() < 0.4 && !hell, dach = !h.diner && !zu && rz() < 0.55 && !hell && !unterGeruest, tg = t0 + 0.5 + (G - 2.6) / 2, tt = t0 + G - 1.3;
+          teil(h.diner ? 'dinerband' : 'schildband', t0 + G / 2, 3.55, G - 0.5, 0.7, 0.12, 0.06); if (!h.diner) SCHILDER.push({ art: 'laden', p: ort3(t0 + G / 2, 3.55, 0.125), n: [s.nx, s.nz], b: G - 0.7, h: 0.56, feld: h.feld, viertel: (h.vx > 0 ? 1 : 0) + (h.vz > 0 ? 2 : 0), hell }); if (hell && n === lose - 1) SCHILDER.push({ art: 'neonOpen', p: ort3(tg - 1.3, B + 2.5, -0.09), n: [s.nx, s.nz], b: 0.9, h: 0.42 }); teil('stein', t0 + G / 2, M.eg - 0.02, G, 0.16, 0.18, 0.07);
           const tief = (m, t, y, b, hh, d, aus) => teil0(m, t, y, b, hh, d, aus - zurueck);
           if (h.diner) { /* gebaut in diner.js */ } else if (zu) { tief('rolltor', t0 + G / 2, B + 1.52, G - 0.9, 3.05, 0.06, 0.07); tief('eisen', t0 + G / 2, B + 3.12, G - 0.8, 0.22, 0.2, 0.1); for (const e of [-1, 1]) tief('eisen', t0 + G / 2 + e * (G - 0.86) / 2, B + 1.55, 0.07, 3.1, 0.1, 0.07); }
           else {
-            tief('stein', tg, B + 0.3, G - 2.5, 0.6, 0.12, 0.05); tief('ladenglas', tg, B + 1.9, G - 2.6, 2.5, 0.08, 0.03);
+            tief('stein', tg, B + 0.3, G - 2.5, 0.6, 0.12, 0.05); tief(hell ? 'ladenhell' : 'ladenglas', tg, B + 1.9, G - 2.6, 2.5, 0.08, 0.03);
             for (const e of [-1, 1]) tief('rahmen', tg + e * (G - 2.6) / 2, B + 1.9, 0.08, 2.6, 0.12, 0.05); tief('rahmen', tg, B + 3.17, G - 2.5, 0.08, 0.12, 0.05); tief('rahmen', tg, B + 0.63, G - 2.5, 0.07, 0.12, 0.05);
             for (const e of [-1, 1]) tief('rahmen', tt + e * 0.5, B + 1.3, 0.08, 2.6, 0.12, 0.05); tief('rahmen', tt, B + 2.56, 1.08, 0.08, 0.12, 0.05); tief('rahmen', tt, B + 0.25, 0.92, 0.3, 0.07, 0.03); tief('rahmen', tt, B + 1.1, 0.92, 0.07, 0.07, 0.03);   // Ladentür mit Glas
             tief('tuerglas', tt, B + 1.4, 0.92, 2.25, 0.05, 0.02); tief('tuerglas', tt, B + 2.88, 0.92, 0.52, 0.05, 0.02); tief('griff', tt - 0.34, B + 1.25, 0.03, 0.4, 0.05, 0.08);
@@ -161,14 +165,15 @@ function strassenmoebel(bau) {
       if (av) { bau.rohr(m, [ex, yy, ez + 0.125], [ex, yy, ez + 0.14], 0.105, 0.105, 18); bau.box('ampel', ex, yy + 0.12, ez + 0.22, 0.26, 0.015, 0.18); for (const e of [-1, 1]) bau.box('ampel', ex + e * 0.125, yy + 0.06, ez + 0.2, 0.015, 0.12, 0.14); }
       else { bau.rohr(m, [ex - 0.125, yy, ez], [ex - 0.14, yy, ez], 0.105, 0.105, 18); bau.box('ampel', ex - 0.22, yy + 0.12, ez, 0.18, 0.015, 0.26); for (const e of [-1, 1]) bau.box('ampel', ex - 0.2, yy + 0.06, ez + e * 0.125, 0.14, 0.12, 0.015); }
     });
-    fuss(p.x, p.z + (p.z > 0 ? -0.3 : 0.3), 2.8);
-    tafel('strasseAve', p.x, 3.72, p.z + 0.6, [1, 0], 1.0, 0.2); tafel('strasseQuer', p.x + 0.6, 3.48, p.z, [0, 1], 1.0, 0.2);   // Straßenschilder über Kreuz
-    tafel(['einbahnR', 'einbahnL'], p.x, 2.25, p.z + (p.z > 0 ? 0.24 : -0.24), [0, 1], 0.9, 0.3);   // Einbahnstraße: die Querstraße fährt nach Osten
+    fuss(p.x, p.z + (p.lz > 0 ? -0.3 : 0.3), 2.8);
+    if (!FELDER[p.feld].ix) tafel('strasseAve', p.x, 3.72, p.z + 0.6, [1, 0], 1.0, 0.2); if (!FELDER[p.feld].iz) tafel('strasseQuer', p.x + 0.6, 3.48, p.z, [0, 1], 1.0, 0.2);   // die zweite Avenue und die zweite Querstraße haben noch keinen freigegebenen Namen
+      // Straßenschilder über Kreuz
+    tafel(['einbahnR', 'einbahnL'], p.x, 2.25, p.z + (p.lz > 0 ? 0.24 : -0.24), [0, 1], 0.9, 0.3);   // Einbahnstraße: die Querstraße fährt nach Osten
   }
   for (const p of LATERNEN) tafel('parken', p.x + p.ax * 0.13, 2.3, p.z + p.az * 0.13, [p.ax, p.az], 0.3, 0.45, false);
   for (const p of FUSSAMPELN) { bau.rohr('mast', [p.x, B, p.z], [p.x, B + 0.5, p.z], 0.1, 0.07); bau.rohr('mast', [p.x, B + 0.5, p.z], [p.x, 2.62, p.z], 0.06); fuss(p.x, p.z, 2.8); }
   for (const p of HYDRANTEN) {   // Hydrant: Fußflansch, Rumpf, Haube mit Mutter, zwei Seitenstutzen, ein großer Stutzen zur Straße
-    const r = (a, b, r0, r1 = r0, n = 14) => bau.rohr('hydrant', [p.x + a[0], a[1], p.z + a[2]], [p.x + b[0], b[1], p.z + b[2]], r0, r1, n), zur = Math.abs(p.x) < A.halb && Math.abs(p.z) > Q.halb ? [-Math.sign(p.x), 0] : [0, -Math.sign(p.z)];
+    const r = (a, b, r0, r1 = r0, n = 14) => bau.rohr('hydrant', [p.x + a[0], a[1], p.z + a[2]], [p.x + b[0], b[1], p.z + b[2]], r0, r1, n), zur = Math.abs(p.lx) < A.halb && Math.abs(p.lz) > Q.halb ? [-Math.sign(p.lx), 0] : [0, -Math.sign(p.lz)];
     r([0, B, 0], [0, B + 0.05, 0], 0.16); r([0, B + 0.05, 0], [0, 0.66, 0], 0.105, 0.1); r([0, 0.66, 0], [0, 0.7, 0], 0.135); r([0, 0.7, 0], [0, 0.8, 0], 0.125, 0.1); r([0, 0.8, 0], [0, 0.88, 0], 0.1, 0.04); r([0, 0.88, 0], [0, 0.94, 0], 0.03, 0.03, 5);
     r([-zur[1] * 0.19, 0.55, -zur[0] * 0.19], [zur[1] * 0.19, 0.55, zur[0] * 0.19], 0.05); r([-zur[1] * 0.21, 0.55, -zur[0] * 0.21], [-zur[1] * 0.17, 0.55, -zur[0] * 0.17], 0.065, 0.065, 8); r([zur[1] * 0.17, 0.55, zur[0] * 0.17], [zur[1] * 0.21, 0.55, zur[0] * 0.21], 0.065, 0.065, 8);
     r([0, 0.5, 0], [zur[0] * 0.2, 0.5, zur[1] * 0.2], 0.07); r([zur[0] * 0.18, 0.5, zur[1] * 0.18], [zur[0] * 0.23, 0.5, zur[1] * 0.23], 0.085, 0.085, 8);
@@ -208,9 +213,9 @@ function baum(bau, p, rz) {
 }
 // Schwarze Müllsäcke: ausgebeulte Kugeln mit Falten zum Knoten hin, daneben flach gelegte Kartons
 function muell(bau, p, rz) {
-  const laengs = Math.abs(p.x) < A.halb;   // an der Avenue liegen sie hintereinander entlang z
+  const laengs = Math.abs(p.lx) < A.halb;   // an der Avenue liegen sie hintereinander entlang z
   for (let i = 0; i < p.n; i++) {
-    const oben = i >= Math.ceil(p.n * 0.7), j = oben ? i - Math.ceil(p.n * 0.7) + 0.5 : i, u = (j - Math.ceil(p.n * 0.7) / 2 + 0.5) * 0.42, v = (i % 2 - 0.5) * 0.36, r = 0.27 + rz() * 0.07, g = new THREE.SphereGeometry(1, 56, 34), q = g.attributes.position, f = [0, 1, 2, 3, 4, 5].map(() => rz() * 6.28), nf = 7 + Math.floor(rz() * 5);
+    const oben = i >= Math.ceil(p.n * 0.7), j = oben ? i - Math.ceil(p.n * 0.7) + 0.5 : i, u = (j - Math.ceil(p.n * 0.7) / 2 + 0.5) * 0.42, v = (i % 2 - 0.5) * 0.36, r = 0.27 + rz() * 0.07, g = new THREE.SphereGeometry(1, 44, 26), q = g.attributes.position, f = [0, 1, 2, 3, 4, 5].map(() => rz() * 6.28), nf = 7 + Math.floor(rz() * 5);
     for (let k = 0; k < q.count; k++) { const x = q.getX(k), y = q.getY(k), z = q.getZ(k), w = Math.atan2(z, x), h = (y + 1) / 2, beule = Math.sin(w * 2 + h * 3 + f[0]) * 0.09 + Math.sin(w * 3 - h * 5 + f[1]) * 0.07 + Math.sin(w * 5 + h * 8 + f[2]) * 0.04, zug = Math.abs(Math.sin(w * nf / 2 + f[3] + Math.sin(h * 4 + f[4]) * 0.8)), knick = Math.abs(Math.sin(w * 8 + h * 17 + f[5])) * 0.035;
       const rad = Math.sqrt(x * x + z * z), s = 1 + beule + (zug - 0.6) * 0.17 * h * h - knick, dach = h > 0.9 ? 0.12 : 1; let yy = Math.max(-0.7, y * 0.86 + beule * 0.4); if (h > 0.9) yy = 0.62 + (h - 0.9) * 3.6; q.setXYZ(k, x * s * (dach < 1 ? (h > 0.97 ? 0.75 : 0.3) : 1), yy, z * s * (dach < 1 ? (h > 0.97 ? 0.75 : 0.3) : 1)); }
     g.computeVertexNormals(); g.scale(r, r * 0.95, r); const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((rz() - 0.5) * 0.35, rz() * 6.28, (rz() - 0.5) * 0.35)); m.setPosition(p.x + (laengs ? v : u), B + r * 0.68 + (oben ? 0.3 : 0), p.z + (laengs ? u : v)); bau.dazu('sack', g, m);
@@ -218,27 +223,29 @@ function muell(bau, p, rz) {
   const e = Math.ceil(p.n * 0.7) * 0.21 + 0.18; for (let i = 0; i < 3; i++) bau.box('karton', p.x + (laengs ? rz() * 0.1 : e), B + 0.03 + i * 0.022, p.z + (laengs ? e : rz() * 0.1), 0.5 + rz() * 0.2, 0.018, 0.45 + rz() * 0.2, 0, rz() * 0.5, 0);
 }
 
-// Hinter den Absperrungen: Straßensperren mit Warnlampen, Häuser, Laternen und Ampeln der weiteren Straßen, Hochhäuser im Dunst
+// Hinter den Absperrungen am Stadtrand: Straßensperren mit Warnlampen, Häuser, Laternen und Ampeln der weiteren Straßen, Hochhäuser im Dunst
 export const FERN = { z0: E.z + 9, x0: E.x + 9, schritt: 27, seite: A.fahrbahn + 0.75, seiteQ: Q.fahrbahn + 0.75 };
 function kulisse(bau) {
-  const rz = zufall(7);
   const sperre = (x, z, quer, b) => { const k = (m, u, y, d, bu, bh, bd) => quer ? bau.box(m, x + u, y, z + d, bu, bh, bd) : bau.box(m, x + d, y, z + u, bd, bh, bu);
     for (const y of [0.95, 0.6]) k('absperrung', 0, y, 0, b, 0.22, 0.03); for (const e of [-1, 1]) { k('sperrfuss', e * (b / 2 - 0.12), 0.55, 0.02, 0.05, 1.1, 0.05); k('sperrfuss', e * (b / 2 - 0.12), 0.03, 0, 0.06, 0.06, 0.6); k('warnlicht', e * (b / 2 - 0.12), 1.17, 0, 0.13, 0.13, 0.07); } };
-  for (const e of [-1, 1]) { for (let i = 0; i < 9; i++) sperre(-A.halb + 1.5 + i * 3.43, e * (E.z + rz() * 0.5), true, 1.9); for (let i = 0; i < 5; i++) sperre(e * (E.x + rz() * 0.5), -Q.halb + 1.7 + i * 3.7, false, 1.9); }
-  for (const vx of [1, -1]) for (const vz of [1, -1]) {
-    for (let b = E.z; b < W;) { const l = 9 + rz() * 12, hh = 15 + rz() * 24; bau.box('kulisse', vx * (A.halb + 10), hh / 2, vz * (b + l / 2), 20, hh, l); bau.box('kulissesims', vx * (A.halb + 9.8), hh, vz * (b + l / 2), 20.4, 0.7, l); b += l; }
-    for (let a = E.x; a < W;) { const l = 8 + rz() * 9, hh = 15 + rz() * 12; bau.box('kulisse', vx * (a + l / 2), hh / 2, vz * (Q.halb + 9), l, hh, 18); bau.box('kulissesims', vx * (a + l / 2), hh, vz * (Q.halb + 8.8), l, 0.7, 18.4); a += l; }
-  }
-  // Laternen weiter hinten: abwechselnd links und rechts
   const lat = (x, z, ax, az) => { bau.rohr('mastfern', [x, 0, z], [x, 9, z], 0.11, 0.07, 8); bau.rohr('mastfern', [x, 8.9, z], [x + ax * 2.3, 9.15, z + az * 2.3], 0.05, 0.05, 6); bau.box('leuchtefern', x + ax * 2.4, 9.05, z + az * 2.4, ax ? 0.6 : 0.3, 0.09, ax ? 0.3 : 0.6); };
-  for (const e of [-1, 1]) { for (let i = 0, z = FERN.z0; z < W; z += FERN.schritt / 2, i++) { const v = i % 2 ? 1 : -1; lat(v * FERN.seite, e * z, -v, 0); } for (let i = 0, x = FERN.x0; x < W; x += FERN.schritt / 2, i++) { const v = i % 2 ? 1 : -1; lat(e * x, v * FERN.seiteQ, 0, -v); } }
-  // Ampeln der nächsten Kreuzungen und Rücklichter weit hinten
   const punkt = (m, x, y, z, r) => bau.dazu(m, new THREE.SphereGeometry(r, 10, 8), new THREE.Matrix4().makeTranslation(x, y, z));
-  for (const [x, z, m] of [[-5, -88, 'fernrot'], [4, -88, 'fernrot'], [-5, -134, 'fernrot'], [3, -134, 'fernrot'], [-4, 86, 'fernrot'], [5, 86, 'fernrot'], [98, -2, 'ferngruen'], [98, 3, 'ferngruen'], [-96, 2, 'ferngruen']]) { punkt(m, x, 5.6, z, 0.16); bau.box('mastfern', x, 5.6, z + (z < 0 ? -0.3 : 0.3), 0.4, 1.1, 0.2); }
-  for (const [x, z] of [[-3, -72], [3.6, -104], [0.5, -118]]) for (const e of [-0.65, 0.65]) punkt('fernrot', x + e, 0.75, z, 0.075); for (const [x, z] of [[-88, 1.4], [-112, 1.2]]) for (const e of [-0.6, 0.6]) punkt('fernweiss', x, 0.7, z + e, 0.1);
-  // Hochhäuser: gestufte Türme in mehreren Tiefen, alle erfunden; rote Warnlichter auf den höchsten
-  for (const [dx, dz] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) for (let i = 0; i < 17; i++) {
-    const quer = -210 + i * 26 + rz() * 14, weit = 185 + rz() * 150, hh = 45 + rz() ** 2 * 175, b = 17 + rz() * 17, x = dx ? dx * weit : quer, z = dz ? dz * weit : quer, stufen = 1 + Math.floor(rz() * 3); let y = 0, bb = b;
+  for (const f of FELDER) { const rz = zufall(7 + f.nr * 13), { ox, oz } = f;
+    for (const e of [-1, 1]) {
+      const r = aussen(f, e, e);   // r.z: Ende der Avenue auf dieser Seite, r.x: Ende der Querstraße
+      if (r.z) { for (let i = 0; i < 9; i++) sperre(ox - A.halb + 1.5 + i * 3.43, oz + e * (E.z + rz() * 0.5), true, 1.9); for (let i = 0, z = FERN.z0; z < W; z += FERN.schritt / 2, i++) { const v = i % 2 ? 1 : -1; lat(ox + v * FERN.seite, oz + e * z, -v, 0); }
+        for (const vx of [1, -1]) for (let b = E.z; b < W;) { const l = 9 + rz() * 12, hh = 15 + rz() * 24; bau.box('kulisse', ox + vx * (A.halb + 10), hh / 2, oz + e * (b + l / 2), 20, hh, l); bau.box('kulissesims', ox + vx * (A.halb + 9.8), hh, oz + e * (b + l / 2), 20.4, 0.7, l); b += l; }
+        for (const [x, z] of [[-5, 88], [4, 88], [-5, 134], [3, 134]]) { punkt('fernrot', ox + x, 5.6, oz + e * z, 0.16); bau.box('mastfern', ox + x, 5.6, oz + e * (z + 0.3), 0.4, 1.1, 0.2); }   // Ampeln der nächsten Kreuzungen
+        if (e < 0) for (const [x, z] of [[-3, -72], [3.6, -104], [0.5, -118]]) for (const q of [-0.65, 0.65]) punkt('fernrot', ox + x + f.ix * 1.7 + q, 0.75, oz + z - f.ix * 6, 0.075); }   // Rücklichter
+      if (r.x) { for (let i = 0; i < 5; i++) sperre(ox + e * (E.x + rz() * 0.5), oz - Q.halb + 1.7 + i * 3.7, false, 1.9); for (let i = 0, x = FERN.x0; x < W; x += FERN.schritt / 2, i++) { const v = i % 2 ? 1 : -1; lat(ox + e * x, oz + v * FERN.seiteQ, 0, -v); }
+        for (const vz of [1, -1]) for (let a = E.x; a < W;) { const l = 8 + rz() * 9, hh = 15 + rz() * 12; bau.box('kulisse', ox + e * (a + l / 2), hh / 2, oz + vz * (Q.halb + 9), l, hh, 18); bau.box('kulissesims', ox + e * (a + l / 2), hh, oz + vz * (Q.halb + 8.8), l, 0.7, 18.4); a += l; }
+        for (const z of [-2, 3]) { punkt('ferngruen', ox + e * 98, 5.6, oz + z, 0.16); bau.box('mastfern', ox + e * 98, 5.6, oz + z + 0.3, 0.4, 1.1, 0.2); }
+        if (e < 0) for (const [x, z] of [[-88, 1.4], [-112, 1.2]]) for (const q of [-0.6, 0.6]) punkt('fernweiss', ox + x - f.iz * 7, 0.7, oz + z + q, 0.1); }
+    } }
+  // Hochhäuser: gestufte Türme in mehreren Tiefen rund um die Stadt, alle erfunden; rote Warnlichter auf den höchsten
+  const rz = zufall(7), mx = (RAND.x0 + RAND.x1) / 2, mz = (RAND.z0 + RAND.z1) / 2;
+  for (const [dx, dz] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) for (let i = 0; i < 26; i++) {
+    const quer = -275 + i * 21 + rz() * 14, weit = 158 + rz() * 140 + (dx ? STADT.px : STADT.pz) / 2, hh = 45 + rz() ** 2 * 175, b = 17 + rz() * 17, x = mx + (dx ? dx * weit : quer), z = mz + (dz ? dz * weit : quer), stufen = 1 + Math.floor(rz() * 3); let y = 0, bb = b;
     for (let k = 0; k < stufen; k++) { const t = k === stufen - 1 ? hh - y : (hh - y) * (0.45 + rz() * 0.25); bau.box('ferne', x, y + t / 2, z, bb, t, bb * (0.8 + rz() * 0.3)); y += t; bb *= 0.62 + rz() * 0.2; }
     if (hh > 120) { bau.box('ferne', x, hh + 9, z, 0.9, 18, 0.9); punkt('fernrot', x, hh + 18, z, 0.7); }
   }
@@ -251,7 +258,7 @@ function schildlampen(bau) {
 }
 function kleinkram(bau) {
   for (const p of KAESTEN) {   // Zeitungskasten: Fuß, Kasten mit schrägem Dach, Fenster zum Gehweg, Griff und Münzkasten
-    const s = Math.sign(p.x), f = 'kasten' + p.farbe, B2 = B + 0.42; bau.box('stoss', p.x, B + 0.02, p.z, 0.38, 0.04, 0.4); bau.box('stoss', p.x, B + 0.2, p.z, 0.12, 0.4, 0.12); bau.box(f, p.x, B2 + 0.3, p.z, 0.4, 0.6, 0.46); bau.box(f, p.x - s * 0.01, B2 + 0.63, p.z, 0.44, 0.07, 0.48, 0, 0, s * 0.1);
+    const s = Math.sign(p.lx), f = 'kasten' + p.farbe, B2 = B + 0.42; bau.box('stoss', p.x, B + 0.02, p.z, 0.38, 0.04, 0.4); bau.box('stoss', p.x, B + 0.2, p.z, 0.12, 0.4, 0.12); bau.box(f, p.x, B2 + 0.3, p.z, 0.4, 0.6, 0.46); bau.box(f, p.x - s * 0.01, B2 + 0.63, p.z, 0.44, 0.07, 0.48, 0, 0, s * 0.1);
     bau.box('fenster', p.x + s * 0.203, B2 + 0.33, p.z, 0.012, 0.36, 0.36); for (const e of [-1, 1]) { bau.box(f, p.x + s * 0.208, B2 + 0.33 + e * 0.19, p.z, 0.02, 0.025, 0.4); bau.box(f, p.x + s * 0.208, B2 + 0.33, p.z + e * 0.19, 0.02, 0.4, 0.025); }
     bau.rohr('griff', [p.x + s * 0.24, B2 + 0.55, p.z - 0.1], [p.x + s * 0.24, B2 + 0.55, p.z + 0.1], 0.01, 0.01, 8); bau.box('stoss', p.x + s * 0.02, B2 + 0.74, p.z - 0.13, 0.16, 0.16, 0.14); }
   for (const p of KEGEL) { bau.box('kegel', p.x, 0.02, p.z, 0.38, 0.04, 0.38); bau.drehkoerper('kegel', [[0.15, 0.04], [0.122, 0.18], [0.102, 0.28]], p.x, 0, p.z, 24); bau.drehkoerper('kegelweiss', [[0.103, 0.28], [0.074, 0.42]], p.x, 0, p.z, 24); bau.drehkoerper('kegel', [[0.074, 0.42], [0.063, 0.48]], p.x, 0, p.z, 24); bau.drehkoerper('kegelweiss', [[0.064, 0.48], [0.05, 0.55]], p.x, 0, p.z, 24); bau.drehkoerper('kegel', [[0.05, 0.55], [0.03, 0.68], [0.024, 0.7], [0, 0.7]], p.x, 0, p.z, 24); }
@@ -262,9 +269,9 @@ function kleinkram(bau) {
     r('griff', q(...s1), q(-0.28, 0.95), 0.012); bau.kasten('reifen', new THREE.SphereGeometry(1, 16, 10), [1, 1, 1], new THREE.Matrix4().makeRotationY(dreh).scale(new THREE.Vector3(0.14, 0.035, 0.07)).setPosition(...q(-0.29, 0.97))); r('griff', q(...h1), q(0.38, 0.95), 0.012); r('stoss', q(0.42, 0.97, -0.28), q(0.42, 0.97, 0.28), 0.011); for (const v of [-1, 1]) r('reifen', q(0.42, 0.97, v * 0.28), q(0.36, 0.97, v * 0.3), 0.016);
     r('felge', q(c[0], c[1], 0.05), q(c[0], c[1], 0.056), 0.085); r('stoss', q(-0.08, 0.36, 0.053), q(-0.52, 0.37, 0.053), 0.005); r('stoss', q(-0.08, 0.2, 0.053), q(-0.52, 0.31, 0.053), 0.005); r('stoss', q(-0.08, 0.28, 0.07), q(0.02, 0.15, 0.07), 0.01); r('stoss', q(-0.08, 0.28, -0.06), q(-0.18, 0.41, -0.06), 0.01); r('stoss', q(0.02, 0.15, 0.07), q(0.02, 0.15, 0.16), 0.014); r('stoss', q(-0.18, 0.41, -0.06), q(-0.18, 0.41, -0.15), 0.014); });
   // Kellerluken aus Stahl vor Läden und Löschwasser-Anschlüsse an der Hauswand
-  for (const vx of [1, -1]) for (const vz of [1, -1]) for (const i of [1, 2, 3]) { const z = vz * (Q.halb + i * G + 1.6), x = vx * (A.halb - 1.05), zb = vz * (Q.halb + i * G + 0.12), xw = vx * A.halb;
-    if ((i + (vx > 0) + 2 * (vz > 0)) % 2) { bau.box('eisen', x, B + 0.012, z, 1.62, 0.03, 1.82); for (const e of [-1, 1]) { bau.box('luke', x, B + 0.032, z + e * 0.44, 1.5, 0.022, 0.86); bau.box('griff', x - vx * 0.5, B + 0.05, z + e * 0.08, 0.16, 0.014, 0.02); for (const g of [-0.5, 0.5]) bau.rohr('eisen', [x + g - 0.06, B + 0.045, z + e * 0.87], [x + g + 0.06, B + 0.045, z + e * 0.87], 0.014, 0.014, 8); } }
+  for (const { nr, ox, oz } of FELDER) for (const vx of [1, -1]) for (const vz of [1, -1]) for (const i of [1, 2, 3]) { const z = oz + vz * (Q.halb + i * G + 1.6), x = ox + vx * (A.halb - 1.05), zb = oz + vz * (Q.halb + i * G + 0.12), xw = ox + vx * A.halb;
+    if ((nr + i + (vx > 0) + 2 * (vz > 0)) % 2) { bau.box('eisen', x, B + 0.012, z, 1.62, 0.03, 1.82); for (const e of [-1, 1]) { bau.box('luke', x, B + 0.032, z + e * 0.44, 1.5, 0.022, 0.86); bau.box('griff', x - vx * 0.5, B + 0.05, z + e * 0.08, 0.16, 0.014, 0.02); for (const g of [-0.5, 0.5]) bau.rohr('eisen', [x + g - 0.06, B + 0.045, z + e * 0.87], [x + g + 0.06, B + 0.045, z + e * 0.87], 0.014, 0.014, 8); } }
     else { bau.rohr('messing', [xw, 0.95, zb], [xw - vx * 0.05, 0.95, zb], 0.16, 0.16, 24); bau.rohr('messing', [xw - vx * 0.04, 0.95, zb], [xw - vx * 0.14, 0.95, zb], 0.06, 0.06, 14); for (const e of [-1, 1]) { bau.rohr('messing', [xw - vx * 0.12, 0.95, zb], [xw - vx * 0.22, 0.93, zb + e * 0.1], 0.045, 0.045, 14); bau.rohr('hydrant', [xw - vx * 0.215, 0.931, zb + e * 0.095], [xw - vx * 0.26, 0.922, zb + e * 0.135], 0.056, 0.056, 14); } } }
 }
 
-export function eckeBauen(bau) { boden(bau); haeuser(bau); schildlampen(bau); strassenmoebel(bau); kleinkram(bau); kulisse(bau); return bau; }
+export function eckeBauen(bau) { boden(bau); haeuser(bau); schildlampen(bau); strassenmoebel(bau); kleinkram(bau); abgang(bau); geruest(bau); kulisse(bau); return bau; }

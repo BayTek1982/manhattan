@@ -1,10 +1,10 @@
 // Sammelt einfache Körper je Material und fügt sie zu einem Netz zusammen.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { zufall } from './masse.js';
+import { zufall, feldNr } from './masse.js';
 
 // Oberflächen-Koordinaten in Metern. Große Flächen laufen über alle Teile durch, Stäbe und Bretter bekommen die Maserung längs.
-const WELT = ['asphalt', 'asphaltfern', 'gehweg', 'gehwegfern', 'bordstein', 'ziegel1', 'ziegel2', 'ziegel3', 'ziegel4', 'stein', 'kulisse', 'kulissesims', 'ferne', 'dach', 'absperrung', 'dinerwand', 'dinerboden', 'dinerdecke', 'laibung1', 'laibung2', 'laibung3', 'laibung4'], GANZ = ['glas', 'fenster', 'fensterlicht', 'fernseher', 'dinerglas', 'ladenglas', 'tuerlicht', 'rolltor', 'neonrot'];   // Glas behält 0 bis 1 je Scheibe
+const WELT = ['asphalt', 'asphaltfern', 'gehweg', 'gehwegfern', 'bordstein', 'ziegel1', 'ziegel2', 'ziegel3', 'ziegel4', 'stein', 'kulisse', 'kulissesims', 'ferne', 'dach', 'absperrung', 'dinerwand', 'dinerboden', 'dinerdecke', 'laibung1', 'laibung2', 'laibung3', 'laibung4'], GANZ = ['glas', 'fenster', 'fensterlicht', 'fernseher', 'dinerglas', 'ladenglas', 'ladenhell', 'tuerlicht', 'rolltor', 'neonrot'];   // Glas behält 0 bis 1 je Scheibe
 const weltUV = g => { const p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv; for (let i = 0; i < p.count; i++) { const a = Math.abs(n.getX(i)), b = Math.abs(n.getY(i)), c = Math.abs(n.getZ(i)); if (b >= a && b >= c) t.setXY(i, p.getX(i), -p.getZ(i)); else if (a > c) t.setXY(i, -p.getZ(i), p.getY(i)); else t.setXY(i, p.getX(i), p.getY(i)); } };
 function kastenUV(g, mat, masse, flansch) {   // vor dem Drehen aufrufen
   const p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv, f = new Float32Array(p.count);
@@ -71,9 +71,14 @@ export class Bau {
     for (const [name, liste] of this.teile) {
       if (ohne.includes(name)) continue;
       if (!materialien[name]) throw new Error('Material fehlt: ' + name);
-      let g = mergeGeometries(liste, false); if (!g) throw new Error('Zusammenfügen misslungen: ' + name);
-      if (uvs && name in ab) { g = g.toNonIndexed(); g.setAttribute('uv1', new THREE.BufferAttribute(uvs.slice(ab[name] * 2, (ab[name] + g.attributes.position.count) * 2), 2)); }
-      const n = new THREE.Mesh(g, materialien[name]); n.name = name; n.castShadow = !materialien[name].userData.keinSchatten; n.receiveShadow = true; gruppe.add(n);
+      // Große Mengen werden nach Stadtfeldern geteilt, damit die Karte weglassen kann, was hinter dem Besucher liegt
+      let start = ab[name] ?? 0; const menge = liste.reduce((s, g) => s + g.index.count, 0), haufen = new Map();
+      for (const g of liste) { let feld = 0; if (menge > 9000) { g.computeBoundingBox(); const k = g.boundingBox; feld = feldNr((k.min.x + k.max.x) / 2, (k.min.z + k.max.z) / 2); } if (!haufen.has(feld)) haufen.set(feld, []); haufen.get(feld).push([g, start]); start += g.index.count; }
+      for (const [feld, stuecke] of haufen) {
+        let g = mergeGeometries(stuecke.map(q => q[0]), false); if (!g) throw new Error('Zusammenfügen misslungen: ' + name);
+        if (uvs && name in ab) { g = g.toNonIndexed(); const u = new Float32Array(g.attributes.position.count * 2); let i = 0; for (const [q, s] of stuecke) { u.set(uvs.subarray(s * 2, (s + q.index.count) * 2), i); i += q.index.count * 2; } g.setAttribute('uv1', new THREE.BufferAttribute(u, 2)); }
+        const n = new THREE.Mesh(g, materialien[name]); n.name = name; n.userData.feld = feld; n.castShadow = !materialien[name].userData.keinSchatten; n.receiveShadow = true; gruppe.add(n);
+      }
     }
     return gruppe;
   }

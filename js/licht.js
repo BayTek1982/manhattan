@@ -1,9 +1,12 @@
 // Vorberechnetes Licht in vier Gruppen: 0 = Laternen und Nachthimmel, 1 = Diner, Fenster und Leuchtschrift, 2 = Ampel-Zustand A (Avenue rot), 3 = Ampel-Zustand B.
 // Jede Gruppe hat eine Lichtkarte (Boden und Hauswände) und ein Lichtgitter (alles andere). Das Spiel zählt sie zusammen und dreht nur die Stärke.
 import * as THREE from 'three';
-import { Fn, abs, clamp, sqrt, mod, smoothstep, min, vec3, float, uniform, texture, texture3D, uv, positionWorld, normalWorld, normalWorldGeometry, select, pow, max, dot } from 'three/tsl';
-import { M } from './masse.js';
+import { Fn, abs, clamp, sqrt, mod, smoothstep, step, min, vec2, vec3, float, uniform, texture, texture3D, uv, positionWorld, normalWorld, normalWorldGeometry, select, pow, max, dot } from 'three/tsl';
+import { M, STADT } from './masse.js';
 import { GITTER, LICHTKARTE, KULISSE, LICHT } from './stoffe.js';
+
+// Ort (x, z) in der Welt -> Ort ab der Mitte der nächsten Kreuzung, wie oertlich() in masse.js
+export const oertlichTSL = v => vec2(v.x.sub(step(M.ende.x, v.x).mul(STADT.px)), v.y.add(step(v.y, -M.ende.z).mul(STADT.pz)));
 
 export const staerke = LICHT.staerke.map(s => uniform(s)), indirekt = uniform(1);
 
@@ -12,7 +15,7 @@ export async function lichtLaden() {
   const [info, uvs, ...daten] = await Promise.all([hol('licht.json').then(a => a.json()), roh('karte-uv.bin'), ...[0, 1, 2, 3].flatMap(i => [roh(`karte-${i}.bin`), roh(`gitter-${i}.bin`)])]);
   const [nx, ny, nz] = info.gitter.zahl, karten = [], gitter = [];
   for (let i = 0; i < 4; i++) {
-    const k = new THREE.DataTexture(new Uint32Array(daten[i * 2]), info.groesse, info.groesse, THREE.RGBFormat, THREE.UnsignedInt5999Type); k.minFilter = k.magFilter = THREE.LinearFilter; k.channel = 1; k.needsUpdate = true; karten.push(k);
+    const k = new THREE.DataTexture(new Uint32Array(daten[i * 2]), info.groessen[i], info.groessen[i], THREE.RGBFormat, THREE.UnsignedInt5999Type); k.minFilter = k.magFilter = THREE.LinearFilter; k.channel = 1; k.needsUpdate = true; karten.push(k);
     const g = new THREE.Data3DTexture(new Uint16Array(daten[i * 2 + 1]), nx, ny, nz * 6); g.format = THREE.RGBAFormat; g.type = THREE.HalfFloatType; g.minFilter = g.magFilter = THREE.LinearFilter; g.needsUpdate = true; gitter.push(g);
   }
   return { info, uv: new Float32Array(uvs), karten, gitter };
@@ -41,7 +44,7 @@ export const relief = (l, n, kraft = 2.2) => Fn(() => {
 // Laternen hinter den Absperrungen (Kulisse): zwei Reihen je Straße, alle 27 m, direkt im Bildpunkt gerechnet
 export const FERNLAMPE = { schritt: 27, h: 9 };
 export const fernLicht = () => Fn(() => {
-  const w = positionWorld, n = normalWorldGeometry, summe = float(0).toVar(), E = M.ende;
+  const o = oertlichTSL(positionWorld.xz), w = vec3(o.x, positionWorld.y, o.y).toVar(), n = normalWorldGeometry, summe = float(0).toVar(), E = M.ende;
   const reihe = (laengs, quer, nl, nq, ab, seite, versatz) => { const a = abs(laengs), z0 = ab + 9 + versatz, k = clamp(a.sub(z0).div(27).add(0.5).floor(), 0, 9), dl = k.mul(27).add(z0).sub(a), dq = float(seite).sub(quer), dh = float(9).sub(w.y), d2 = dl.mul(dl).add(dq.mul(dq)).add(dh.mul(dh)), r = sqrt(d2);
     const c = nl.mul(select(laengs.greaterThan(0), dl, dl.negate())).add(nq.mul(dq)).add(n.y.mul(dh)).div(r); summe.addAssign(max(c, 0).mul(dh.div(r).mul(1.4).clamp(0, 1)).div(d2)); };
   const sa = M.av.fahrbahn + 0.75 - 2.4, sq = M.qu.fahrbahn + 0.75 - 2.4;

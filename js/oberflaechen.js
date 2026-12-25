@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { normalWorld, sqrt, pow, Fn, vec2, vec3, float, texture, uv, attribute, positionWorld, normalWorldGeometry, cameraPosition, time, mix, smoothstep, abs, fract, floor, max, min, step, clamp, dot, sin, select, length, sign } from 'three/tsl';
 import { STOFFE, LICHT } from './stoffe.js';
 import { M, LATERNEN } from './masse.js';
-import { luftLicht, karteLicht, relief } from './licht.js';
+import { luftLicht, karteLicht, relief, oertlichTSL } from './licht.js';
 import { rundum } from './umwelt.js';
 
 export const GROESSE = { ziegel: 2.0, asphalt: 1.6, beton: 2.4, rost: 0.8 };   // Meter je Kachel
@@ -48,8 +48,8 @@ export function stoffeBauen(materialien, T, R, licht) {
     for (const n of ['kasten1', 'kasten2', 'kasten3', 'kegel', 'kegelweiss']) { const dreck = smoothstep(0.42, 0.7, fl.x.mul(0.6).add(r.h.mul(0.4))).mul(0.55).add(smoothstep(0.55, 0.1, w.y).mul(0.35)); materialien[n].colorNode = mix(ton(n).mul(fl.w.mul(0.5).add(0.75)), vec3(0.03, 0.026, 0.022), dreck.min(0.8)); }
     materialien.hydrant.colorNode = mix(ton('hydrant').mul(fl.w.mul(0.4).add(0.8)), r.f.mul(vec3(...MITTEL.rost)), smoothstep(0.6, 0.75, fl.x)); }
   // Nasser Lack, Glas und Chrom: Glanzlichter der sechs Laternen und ein heller Rand gegen das Umgebungslicht (ohne Schatten gerechnet)
-  const glanz = (kraft, n) => Fn(() => { const V = cameraPosition.sub(w).normalize(), N = normalWorld, sp = V.negate().reflect(N); let su = float(0);
-    for (const p of LATERNEN) { const Lv = vec3(p.x + p.ax * M.laterne.arm, M.laterne.hoehe - 0.2, p.z + p.az * M.laterne.arm).sub(w), d2 = dot(Lv, Lv), l = Lv.div(sqrt(d2)); su = su.add(pow(max(dot(sp, l), 0), n).mul(smoothstep(-0.1, 0.2, dot(N, l))).div(d2.mul(0.015).add(1))); }
+  const glanz = (kraft, n) => Fn(() => { const V = cameraPosition.sub(w).normalize(), oe = oertlichTSL(w.xz), wo = vec3(oe.x, w.y, oe.y).toVar(), N = normalWorld, sp = V.negate().reflect(N); let su = float(0);
+    for (const p of LATERNEN.filter(q => q.feld === 0)) { const Lv = vec3(p.x + p.ax * M.laterne.arm, M.laterne.hoehe - 0.2, p.z + p.az * M.laterne.arm).sub(wo), d2 = dot(Lv, Lv), l = Lv.div(sqrt(d2)); su = su.add(pow(max(dot(sp, l), 0), n).mul(smoothstep(-0.1, 0.2, dot(N, l))).div(d2.mul(0.015).add(1))); }
     return vec3(...LICHT.laterne).mul(su).mul(kraft * 0.3).add(luftLicht(licht, w.add(N.mul(0.3))).mul(pow(float(1).sub(max(dot(N, V), 0)), 3).mul(0.9).add(0.1)).mul(kraft * 0.03)); })();
   // Spiegelung der Straße (Rundum-Bild) auf einer Fläche mit Normale N; grund = Spiegelung bei geradem Blick, am Rand spiegelt alles
   const blick = w.sub(cameraPosition).normalize(), spiegeln = (N, grund, stufe = 0) => { const f = float(grund).add(float(1 - grund).mul(pow(float(1).sub(abs(dot(blick, N))).clamp(0, 1), 5))); return rundum(w, blick.reflect(N), stufe).mul(f); };
@@ -59,11 +59,11 @@ export function stoffeBauen(materialien, T, R, licht) {
     const fuge = v => smoothstep(0.009, 0.003, abs(lx.sub(v))).mul(step(0.4, ly)).mul(step(0.7, quer)), haube = smoothstep(0.008, 0.003, abs(quer.sub(0.66))).mul(step(0.72, ly)).mul(step(lx, -1.02).add(step(1.8, lx)).min(1)), fugen = max(max(max(fuge(-0.98), fuge(0.34)), fuge(1.12)).mul(step(quer, 0.93)), haube);
     const linse = c => length(vec2(quer.sub(c), ly.sub(0.645))), auge = max(smoothstep(0.036, 0.03, linse(0.56)), smoothstep(0.036, 0.03, linse(0.72))), ring = max(smoothstep(0.012, 0.004, abs(linse(0.56).sub(0.04))), smoothstep(0.012, 0.004, abs(linse(0.72).sub(0.04)))), rippe = step(0.18, fract(ly.mul(70))), weissr = zw(quer, 0.46, 0.55).mul(step(ly, 0.755));
     const lampe = zw(ly, 0.6, 0.69).mul(zw(quer, 0.44, 0.84)).mul(step(lx, -2.1)), grill = zw(ly, 0.55, 0.71).mul(step(quer, 0.37)).mul(step(lx, -2.12)), rueck = zw(ly, 0.71, 0.81).mul(step(0.44, quer)).mul(step(2.14, lx)), leiste = zw(ly, 0.5, 0.535, 0.004).mul(step(0.8, quer)).mul(step(abs(lx), 2.0));
-    for (const n of ['lack1', 'lack2', 'lack3']) { const m = materialien[n], schmutz = smoothstep(0.75, 0.25, ly).mul(rausch(vec2(lx, ly).div(1.7)).x.mul(0.5).add(0.2)).mul(step(0.5, quer));
+    for (const n of ['lack1', 'lack2', 'lack3', 'lack4']) { const m = materialien[n], schmutz = smoothstep(0.75, 0.25, ly).mul(rausch(vec2(lx, ly).div(1.7)).x.mul(0.5).add(0.2)).mul(step(0.5, quer));
       m.colorNode = mix(mix(mix(mix(ton(n).mul(1.2), vec3(0.09, 0.08, 0.07), schmutz.mul(0.16)), vec3(0.002), max(fugen, max(grill.mul(step(0.35, fract(ly.mul(34)))), leiste))), mix(mix(vec3(0.05, 0.053, 0.058), vec3(0.012), auge), vec3(0.11, 0.115, 0.12), ring), lampe), mix(vec3(0.17, 0.006, 0.006).mul(rippe.mul(0.45).add(0.55)), vec3(0.2), weissr), rueck);
       m.emissiveNode = spiegeln(N, 0.055, 0.5).mul(fugen.oneMinus()).add(glanz(1.6, 160)).add(rundum(w, blick.reflect(N), 3).mul(lampe).mul(0.35)).add(vec3(0.07, 0.003, 0.002).mul(rueck).mul(luftLicht(licht, w.add(normalWorld.mul(0.4))).x)); }
     materialien.autoglas.colorNode = vec3(0.004); { const Ng2 = normalWorld.add(vec3(t.x, t.y, t.x.negate()).mul(0.35)).normalize(); materialien.autoglas.emissiveNode = spiegeln(Ng2, 0.1, 0).mul(1.3).add(glanz(1.0, 300)); } }
-  for (const [n, k, e, f, st] of [['felge', 0.8, 40, 0.42, 2.5], ['hydrant', 0.7, 40, 0.045, 2], ['stoss', 0.4, 30, 0.04, 3], ['griff', 0.8, 40, 0.5, 2], ['alurahmen', 0.3, 40, 0.08, 2.5], ['mast', 0.25, 30, 0.08, 3], ['gitter', 0.4, 30, 0.08, 3], ['ampel', 0.2, 40, 0.045, 2.5], ['kennzeichen', 0.2, 40, 0.04, 2], ['lichtaus', 0.8, 80, 0.08, 1], ['kasten1', 0.6, 50, 0.05, 2], ['kasten2', 0.6, 50, 0.05, 2], ['kasten3', 0.6, 50, 0.05, 2], ['kegel', 0.3, 30, 0.04, 3], ['kegelweiss', 0.4, 30, 0.04, 3], ['luke', 0.5, 30, 0.12, 3], ['messing', 0.7, 40, 0.3, 2.5]]) materialien[n].emissiveNode = glanz(k, e).add(spiegeln(normalWorld, f, st));
+  for (const [n, k, e, f, st] of [['felge', 0.8, 40, 0.42, 2.5], ['hydrant', 0.7, 40, 0.045, 2], ['stoss', 0.4, 30, 0.04, 3], ['griff', 0.8, 40, 0.5, 2], ['alurahmen', 0.3, 40, 0.08, 2.5], ['mast', 0.25, 30, 0.08, 3], ['gitter', 0.4, 30, 0.08, 3], ['ampel', 0.2, 40, 0.045, 2.5], ['kennzeichen', 0.2, 40, 0.04, 2], ['lichtaus', 0.8, 80, 0.08, 1], ['kasten1', 0.6, 50, 0.05, 2], ['kasten2', 0.6, 50, 0.05, 2], ['kasten3', 0.6, 50, 0.05, 2], ['kegel', 0.3, 30, 0.04, 3], ['kegelweiss', 0.4, 30, 0.04, 3], ['luke', 0.5, 30, 0.12, 3], ['messing', 0.7, 40, 0.3, 2.5], ['gestell', 0.5, 30, 0.1, 3]]) materialien[n].emissiveNode = glanz(k, e).add(spiegeln(normalWorld, f, st));
   // Müllsäcke: dünne Folie voller Knitter, jeder Knick fängt anderes Licht
   materialien.sack.side = THREE.DoubleSide;
   { const p = vec2(w.x.add(w.z.mul(0.6)), w.y.add(w.z.mul(0.5)).sub(w.x.mul(0.3))), a = tropfen(p.mul(1.1), 1.5), b = tropfen(p.mul(3.1).add(0.3), 0.8), N = normalWorld.add(vec3(a.x.add(b.x), a.y.add(b.y), a.x.sub(b.y))).normalize(), ref = blick.reflect(N); materialien.sack.emissiveNode = spiegeln(N, 0.05, 1.5).add(luftLicht(licht, w.add(ref.mul(0.6))).mul(smoothstep(0.72, 0.98, ref.y)).mul(0.05)); }
@@ -98,6 +98,14 @@ export function stoffeBauen(materialien, T, R, licht) {
     materialien.fernseher.emissiveNode = mix(vec3(0.35, 0.55, 1.0), vec3(0.9, 0.8, 1.0), rausch(vec2(time.mul(0.07), zufall.add(0.7))).z).mul(flimmer).mul(STOFFE.fernseher[4]).mul(smoothstep(1.1, 0.1, length(q.sub(vec2(0.5, 0.3)))).mul(0.8).add(0.2)).mul(0.6); }
   // Blick durch die Schaufenster: ein Raum hinter dem Glas, im Bildpunkt gerechnet (kein gebauter Innenraum)
 { const p = vec2(w.x.add(w.z), w.y), t = tropfen(p.mul(1.1), 0.5); materialien.ladenglas.emissiveNode = innenraum(R, zufall, false).mul(1.6).add(spiegeln(normalWorld.add(vec3(t.x, t.y, t.x)).normalize(), 0.06, 0.4)); }
+  // Hell erleuchteter Laden: derselbe Raum mit Regalen, aber alle Lampen an
+  { const p = vec2(w.x.add(w.z), w.y), t = tropfen(p.mul(1.1), 0.5); materialien.ladenhell.colorNode = vec3(0.004); materialien.ladenhell.emissiveNode = innenraum(R, zufall, false, true).add(spiegeln(normalWorld.add(vec3(t.x, t.y, t.x)).normalize(), 0.05, 0.4)); }
+  // Kacheln im U-Bahn-Abgang: weiß, vergilbt, nach unten vom Licht aus dem Gang heller; gestrichenes Sperrholz und Bohlen am Gerüst
+  { const l = mix(w.x, w.z, step(0.5, abs(normalWorldGeometry.x))), q = vec2(l.div(0.15), w.y.div(0.075)), z = floor(q.y), fx = fract(q.x.add(z.mul(0.5))), fuge = max(step(fx, 0.03), step(fract(q.y), 0.06)), gr = rausch(vec2(l, w.y).div(2.7)), tief = smoothstep(-0.1, -2.6, w.y), f = vec3(0.5, 0.47, 0.4).mul(fuge.mul(0.5).oneMinus()).mul(smoothstep(0.3, 0.7, gr.x).mul(0.5).add(0.5));
+    materialien.fliese.colorNode = f.mul(tief.mul(0.7).oneMinus()); materialien.fliese.emissiveNode = f.mul(vec3(1, 0.82, 0.55)).mul(tief.mul(tief).mul(0.75));
+    materialien.stein.emissiveNode = vec3(0.085, 0.066, 0.042).mul(smoothstep(-0.25, -2.6, w.y).pow(2)).mul(step(w.y, -0.05));
+    const h = vec2(l, w.y), m = rausch(h.div(vec2(3.1, 0.9)).add(zufall)); materialien.sperrholz.colorNode = ton('sperrholz').mul(m.x.mul(0.7).add(0.6)).mul(mix(1, 0.45, smoothstep(0.55, 0.75, rausch(h.div(vec2(0.7, 4)).add(zufall)).y))); materialien.sperrholz.emissiveNode = glanz(0.15, 20);
+    materialien.bohle.colorNode = ton('bohle').mul(rausch(vec2(w.z.div(2.3), w.x.div(0.12)).add(zufall)).x.mul(0.8).add(0.45)).mul(zufall.mul(0.4).add(0.7)); }
   for (const m of Object.values(materialien)) m.needsUpdate = true;
 }
 
@@ -116,7 +124,7 @@ const rausch2 = (R, p) => texture(R, p).x;
 
 // Raum hinter einer Scheibe. Die Scheibe ist 5,02 m breit und 2,5 m hoch (uv 0 bis 1); der Raum reicht etwas weiter und ist 6 m tief.
 // diner: Fliesenboden, Theke mit Hockern, Rückwand mit Regal und Durchreiche, Hängelampen. Laden: dunkler Raum mit Regalen im Nachtlicht.
-const innenraum = (R, zufall, diner) => Fn(() => {
+const innenraum = (R, zufall, diner, hell = false) => Fn(() => {
   const n = normalWorldGeometry, T = vec3(n.z, 0, n.x.negate()), V = positionWorld.sub(cameraPosition).normalize(), q = uv();
   const BR = 5.02, HW = 3.4, YF = -0.5, YC = 2.75, D = diner ? 5.5 : 6.5;   // Raum: halbe Breite, Boden und Decke gemessen ab Unterkante Scheibe, Tiefe
   const o = vec3(q.x.sub(0.5).mul(BR), q.y.mul(2.5), 0), d = vec3(dot(V, T), V.y, max(dot(V, n).negate(), 0.02)).toVar();
@@ -140,8 +148,19 @@ const innenraum = (R, zufall, diner) => Fn(() => {
       farbe.assign(mix(farbe, mix(vec3(0.05), vec3(2.6, 1.9, 1.0), schirm), max(schirm, kabel).mul(in_))); });
   } else {
     const brett = step(fract(hoehe.div(0.42)), 0.07), ware = texture(R, vec2(floor(h.x.div(0.22)).div(64).add(zufall), floor(hoehe.div(0.42)).div(8))).level(0), tint = mix(vec3(0.5, 0.6, 0.9), vec3(0.9, 0.7, 0.45), fract(zufall.mul(53.3)));
+    if (hell) {   // Regale an Rückwand und Seiten voller Packungen, davor eine niedrige Regalreihe, Leuchtstoffröhren an der Decke
+      // Packungen verschieden breit und hoch, in kleinen Gruppen gleicher Sorte, mit Etikett und Schatten unter dem nächsten Brett
+      const regal = (lauf, hh, k) => { const reihe = floor(hh.div(0.36)), fy = fract(hh.div(0.36)), z = (x, n) => fract(sin(x.mul(12.9898).add(reihe.mul(78.233)).add(zufall.mul(311)).add(k * 57 + n * 19.7)).mul(43758.5453)), gruppe = floor(lauf.div(0.36)), breit = z(gruppe, 1).mul(3).floor().add(3), fx = fract(lauf.div(0.36)).mul(breit), stueck = floor(fx).add(gruppe.mul(7)), gx = fract(fx), hoch = z(gruppe, 2).mul(0.38).add(0.45).add(z(stueck, 3).mul(0.04));
+        const da = step(fy, hoch.add(0.07)).mul(step(0.07, fy)).mul(step(0.05, gx)).mul(step(gx, 0.95)).mul(step(0.05, z(stueck, 4))), art = z(gruppe, 5), grundf = mix(mix(vec3(0.3, 0.06, 0.035), vec3(0.42, 0.27, 0.07), step(0.22, art)), mix(mix(vec3(0.08, 0.15, 0.08), vec3(0.45, 0.4, 0.31), step(0.58, art)), vec3(0.07, 0.11, 0.2), step(0.86, art)), step(0.42, art)).mul(z(gruppe, 6).mul(0.7).add(0.6));
+        const etikett = step(abs(fy.sub(hoch.mul(0.5).add(0.05))), hoch.mul(0.19)).mul(step(abs(gx.sub(0.5)), 0.34)), rund = sin(gx.mul(3.1416)).mul(0.45).add(0.6), ware = mix(grundf, mix(vec3(0.5, 0.46, 0.37), grundf.mul(0.35), step(0.5, z(gruppe, 8))), etikett).mul(rund), dach = smoothstep(1, 0.45, fy).mul(0.75).add(0.25);
+        return mix(mix(vec3(0.05, 0.045, 0.038), ware, da).mul(dach), vec3(0.3, 0.27, 0.22), step(fy, 0.07)); };
+      const roehre = smoothstep(0.12, 0.07, abs(fract(h.z.div(1.9)).sub(0.5)).mul(1.9)).mul(step(0.12, fract(h.x.div(1.6)))), wandoben = vec3(0.6, 0.55, 0.45), kachel = max(step(fract(h.x.div(0.4)), 0.02), step(fract(h.z.div(0.4)), 0.02));
+      farbe = mix(regal(h.x, hoehe, 0), wandoben, step(2.2, hoehe)).mul(hinten).add(mix(regal(h.z, hoehe, 0.37), wandoben, step(2.2, hoehe)).mul(0.85).mul(seite)).add(vec3(0.4, 0.37, 0.31).mul(kachel.mul(0.4).oneMinus()).add(vec3(0.5, 0.45, 0.35).mul(smoothstep(0.4, 0.0, abs(fract(h.z.div(1.9)).sub(0.5)).mul(1.9)))).mul(boden)).add(mix(vec3(0.42, 0.4, 0.35), vec3(3.4, 3.1, 2.5), roehre).mul(decke)).mul(h.z.div(D).mul(-0.3).add(1.05)).toVar();
+      for (const tief of [3.4, 1.7]) { const p = o.add(d.mul(float(tief).div(d.z))), y = p.y.sub(YF), in_ = step(float(tief).div(d.z), t).mul(step(abs(p.x.sub(0.5)), tief > 2 ? 2.5 : 1.5)).mul(step(y, 1.42)); farbe.assign(mix(farbe, regal(p.x.add(tief), y, tief * 0.11).mul(1.0), in_)); }
+      farbe.mulAssign(vec3(1.0, 0.76, 0.46).mul(0.75));
+    } else {
     const rueck = mix(mix(vec3(0.25, 0.3, 0.4), vec3(0.55, 0.35, 0.25), ware.z).mul(ware.w.mul(0.9).add(0.3)), vec3(0.08), brett).mul(step(hoehe, 2.3));
-    farbe = rueck.mul(hinten).add(vec3(0.16).mul(seite)).add(vec3(0.1, 0.09, 0.08).mul(boden)).add(vec3(0.14).mul(decke)).mul(tint).mul(h.z.div(D).mul(-0.6).add(1)).mul(0.05).mul(smoothstep(3.3, 0.4, length(vec2(h.x.sub(1.2), h.y.sub(2.2)))).mul(2.5).add(0.25)).toVar();
+    farbe = rueck.mul(hinten).add(vec3(0.16).mul(seite)).add(vec3(0.1, 0.09, 0.08).mul(boden)).add(vec3(0.14).mul(decke)).mul(tint).mul(h.z.div(D).mul(-0.6).add(1)).mul(0.05).mul(smoothstep(3.3, 0.4, length(vec2(h.x.sub(1.2), h.y.sub(2.2)))).mul(2.5).add(0.25)).toVar(); }
   }
   // Scheibe: Sprossen, Regentropfen und Schlieren, unten beschlagen
   const sprosse = max(step(abs(fract(q.x.mul(3)).sub(0.5)), 0.493).oneMinus(), step(abs(q.y.sub(0.78)), 0.006)), nass = texture(R, vec2(q.x.mul(BR).mul(1.7), q.y.mul(0.6).add(time.mul(0.02)))).x, tropfen = smoothstep(0.62, 0.7, texture(R, q.mul(vec2(BR, 2.5)).mul(2.3)).y);

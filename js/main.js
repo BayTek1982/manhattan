@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { pass } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { M, GULLYS, bodenhoehe } from './masse.js';
+import { M, DAMPF, RAND, bodenhoehe, oertlich } from './masse.js';
 import { STOFFE, LICHT, LICHTKARTE } from './stoffe.js';
 import { lichtLaden, lichtAnlegen, staerke, indirekt, ausgleich } from './licht.js';
 import { texturenLaden, stoffeBauen } from './oberflaechen.js';
 import { rauStaerke, rauschbild, strasseAnlegen, regenAnlegen, dampfAnlegen, spritzerAnlegen, naesse } from './wetter.js';
 import { kulisseFenster } from './feinschliff.js';
-import { himmelAnlegen, rundumAufnehmen, dunstStellen, lampenDunst, ampelDunst, foto } from './umwelt.js';
+import { himmelAnlegen, rundumAufnehmen, rundumWaehlen, dunstStellen, lampenDunst, ampelDunst, foto } from './umwelt.js';
 import { Ton } from './ton.js';
 import { Bau } from './bau.js';
 import { eckeBauen, SCHILDER } from './ecke.js';
@@ -41,10 +41,10 @@ const bauzeit = performance.now() - t0;
 
 // Nasse Straße mit Spiegelung, Regen und Dampf. Zum Vergleichen abschaltbar: ?ohne=spiegel,regen,dampf,leuchten
 const ohne = new Set((frage.get('ohne') || '').split(',')), rausch = rauschbild(), T = await texturenLaden(); himmelAnlegen(szene, rausch); stoffeBauen(materialien, T, rausch, licht);
-const spiegel = ohne.has('spiegel') ? null : strasseAnlegen(materialien, szene, rausch, T), regen = ohne.has('regen') ? null : regenAnlegen(szene, licht), dampf = ohne.has('dampf') ? null : dampfAnlegen(szene, licht, rausch);
+const spiegel = ohne.has('spiegel') ? null : strasseAnlegen(materialien, szene, rausch, T), regen = ohne.has('regen') ? null : regenAnlegen(szene, licht), dampf = ohne.has('dampf') ? [] : DAMPF.map((o, i) => { const d = dampfAnlegen(szene, licht, rausch, o, i % 2 ? 14 : 28); d.kraft.value = i % 2 ? 0.7 : 1; return d; });
 if (spiegel && regen) spiegel.ohne.push(regen);
-// Feinschliff: Aufschlag-Ringe der Tropfen, ein zweiter, kleinerer Dampf weiter östlich, Fenster in der Kulisse
-const DAMPF2 = GULLYS[4], spritzer = ohne.has('regen') ? null : spritzerAnlegen(szene, licht), dampf2 = ohne.has('dampf') ? null : dampfAnlegen(szene, licht, rausch, DAMPF2, 14); if (dampf2) dampf2.kraft.value = 0.7;
+// Feinschliff: Aufschlag-Ringe der Tropfen, Fenster in der Kulisse
+const spritzer = ohne.has('regen') ? null : spritzerAnlegen(szene, licht);
 if (spiegel && spritzer) spiegel.ohne.push(spritzer); kulisseFenster(materialien, rausch, T);
 // Schrift und Zeichen; die Tafeln der Leuchtschrift und die Felder der Fußgängerampeln leuchten selbst nicht mehr (ihr Licht steckt in der Lichtrechnung)
 const schilder = schilderAnlegen(szene, SCHILDER, licht); materialien.neonblau.visible = false; for (const n of ['neonrot', 'neonblau', 'fussrot']) { materialien[n].emissiveIntensity = 0; materialien[n].color.set(0x08080a); }
@@ -62,7 +62,7 @@ function ampeln(t) {
   geh[0].value = a > 0.5 && !blink ? 1 : 0; geh[1].value = a <= 0.5 && !blink ? 1 : 0; hand[0].value = a > 0.5 && blink ? an : 1; hand[1].value = a <= 0.5 && blink ? an : 1; ampelA = a;
 }
 let ampelA = 1;
-const ton = new Ton({ neon: SCHILDER.filter(q => q.art.startsWith('neon')).map(q => [q.p[0], q.p[2]]), dampf: [[M.dampf.x, M.dampf.z], [DAMPF2.x, DAMPF2.z]] });
+const ton = new Ton({ neon: SCHILDER.filter(q => q.art.startsWith('neon')).map(q => [q.p[0], q.p[2]]), dampf: DAMPF.map(p => [p.x, p.z]) });
 
 const laeufer = new Laeufer(), tasten = new Set(); let gesperrt = false, messwerte = false, zieht = false;   // gesperrt = Spiel läuft
 laeufer.y = bodenhoehe(laeufer.x, laeufer.z);
@@ -95,18 +95,18 @@ function bild(jetzt) {
   const g = laeufer.weg * Math.PI / 0.75;
   kamera.position.set(laeufer.x + Math.cos(laeufer.gier) * Math.sin(g) * 0.012, laeufer.y + laeufer.auge + Math.abs(Math.cos(g)) * 0.022 - 0.022, laeufer.z - Math.sin(laeufer.gier) * Math.sin(g) * 0.012);
   kamera.rotation.set(laeufer.nick, laeufer.gier, 0);
-  ampeln(jetzt / 1000); ton.bild(dt, laeufer, ampelA); dunstStellen(kamera); pipeline.render();
+  ampeln(jetzt / 1000); ton.bild(dt, laeufer, ampelA); dunstStellen(kamera); rundumWaehlen(laeufer.x, laeufer.z); for (const d of dampf) d.visible = Math.hypot(d.ort.x - laeufer.x, d.ort.z - laeufer.z) < 110; pipeline.render();
   if (++bilder && jetzt - seit > 500) { bps = bilder * 1000 / (jetzt - seit); bilder = 0; seit = jetzt; el('info').style.display = messwerte ? 'block' : 'none'; if (messwerte) el('info').textContent = `${bps.toFixed(0)} Bilder/s   x ${laeufer.x.toFixed(1)}  z ${laeufer.z.toFixed(1)}  Höhe ${laeufer.y.toFixed(2)}   ${laeufer.beruehrt}`; }
 }
 // Erst alle Grafikprogramme übersetzen und zwei Bilder fertig rechnen lassen, dann freigeben
 await vorbereiten(renderer, szene, () => bild(performance.now()), (n, von) => { el('meldung').textContent = `Die Straße wird aufgebaut … ${n} von ${von}`; });
 // Rundum-Bild für die Spiegelungen in Glas, Lack und Chrom: einmal ohne Regen und Dampf aufnehmen
-const rundumBild = () => { ampeln(0); rundumAufnehmen(renderer, szene, [regen, spritzer, dampf, dampf2].filter(Boolean)); }; rundumBild();
+const rundumBild = () => { ampeln(0); rundumAufnehmen(renderer, szene, [regen, spritzer, ...dampf].filter(Boolean)); }; rundumBild();
 for (let i = 0; i < 2; i++) { renderer._nodes.nodeFrame.update(); bild(performance.now()); await renderer.backend.device?.queue.onSubmittedWorkDone(); }
 renderer.setAnimationLoop(bild); bereit = true;
 el('meldung').textContent = HANDY ? 'Tippen zum Losgehen' : 'Klicken zum Losgehen';
 
 // Zum Prüfen (werkzeug/schau.js, werkzeug/bildprobe.js)
-window.MH = { rauStaerke, rundumBild, ton, spritzer, dampf2, schilder, staerke, indirekt, ausgleich, naesse, regen, dampf, spiegel, pipeline, ampel: v => { ampelFest = v; }, belichtung: v => { renderer.toneMappingExposure = v; }, finger, stufeWechseln, bild, laeufer, kamera, szene, renderer, materialien, tasten, ohneMenue: () => el('start').classList.add('aus'), spielen,
+window.MH = { rauStaerke, rundumBild, ton, spritzer, schilder, staerke, indirekt, ausgleich, naesse, regen, dampf, spiegel, pipeline, ampel: v => { ampelFest = v; }, belichtung: v => { renderer.toneMappingExposure = v; }, finger, stufeWechseln, bild, laeufer, kamera, szene, renderer, materialien, tasten, ohneMenue: () => el('start').classList.add('aus'), spielen,
   sicht: (x, z, gier = 0, nick = 0) => { Object.assign(laeufer, { x, z, gier, nick, vx: 0, vz: 0, vy: 0 }); laeufer.y = bodenhoehe(x, z); },
   stand: () => ({ bps: +bps.toFixed(1), dreiecke, bauzeit: Math.round(bauzeit), webgpu: !!renderer.backend.isWebGPUBackend, x: laeufer.x, y: laeufer.y, z: laeufer.z, aufrufe: renderer.info.render.drawCalls }) };

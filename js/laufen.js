@@ -1,10 +1,20 @@
 // Zu Fuß über die Kreuzung: reine Rechnung ohne Bild, damit das Prüfskript sie direkt testen kann.
-import { M, bodenhoehe, hindernisse } from './masse.js';
+import { M, RAND, bodenhoehe, hindernisse } from './masse.js';
+
+// Hindernisse nach Zellen von 6 m sortiert: jeder Schritt prüft nur, was in der Nähe steht
+const Z = 6, zelle = (x, z) => Math.floor((x - RAND.x0) / Z) + 1 + 1000 * (Math.floor((z - RAND.z0) / Z) + 1);
+let zellen = null;
+function einteilen() {
+  if (zellen) return zellen; zellen = new Map(); const nx = Math.ceil((RAND.x1 - RAND.x0) / Z) + 1, nz = Math.ceil((RAND.z1 - RAND.z0) / Z) + 1, g = (v, n) => Math.max(0, Math.min(n, v));
+  for (const h of hindernisse()) { const [x0, x1, z0, z1] = h.typ === 'kreis' ? [h.x - h.r, h.x + h.r, h.z - h.r, h.z + h.r] : [h.x0, h.x1, h.z0, h.z1], i = v => Math.floor((v - RAND.x0) / Z) + 1, k = v => Math.floor((v - RAND.z0) / Z) + 1;
+    for (let a = g(i(x0 - 1), nx); a <= g(i(x1 + 1), nx); a++) for (let b = g(k(z0 - 1), nz); b <= g(k(z1 + 1), nz); b++) { const s = a + 1000 * b; if (!zellen.has(s)) zellen.set(s, []); zellen.get(s).push(h); } }
+  return zellen;
+}
 
 export class Laeufer {
   constructor() {
     Object.assign(this, { x: M.start.x, z: M.start.z, y: 0, vy: 0, vx: 0, vz: 0, gier: M.start.gier, nick: M.start.nick, auge: M.auge, weg: 0, amBoden: true, beruehrt: '' });
-    this.hindernisse = hindernisse();
+    this.zellen = einteilen();
   }
   // e: { vor, seite (je -1..1), rennen, ducken, springen }
   schritt(dt, e) {
@@ -33,7 +43,7 @@ export class Laeufer {
   frei() {
     const r = M.radius; this.beruehrt = '';
     for (let runde = 0; runde < 4; runde++) {
-      for (const h of this.hindernisse) {
+      for (const h of this.zellen.get(zelle(this.x, this.z)) || []) {
         if (this.y > h.y1 || this.y + 1.7 < h.y0) continue;
         if (h.typ === 'kreis') {
           const dx = this.x - h.x, dz = this.z - h.z, d = Math.hypot(dx, dz) || 1e-6, s = h.r + r;

@@ -2,6 +2,7 @@
 // gezeichnet wird mit den Schriften des Rechners, darum stimmt jeder Buchstabe. Keine echten Marken oder Logos.
 import * as THREE from 'three';
 import { texture, uv, time, float, vec3, sin, step, fract, uniform, mix } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WOERTER, ladenPlan } from './woerter.js';
 import { gitterLicht } from './licht.js';
 
@@ -66,7 +67,7 @@ export function schilderAnlegen(szene, SCHILDER, licht) {
   const lampe = (m, t) => { m.emissiveNode = texture(t, uv()).rgb.mul(uv().y.mul(uv().y).mul(0.2).add(0.02)).mul(vec3(1, 0.85, 0.6)); }, plan = new Map(ladenPlan(SCHILDER).map(e => [e.q, e]));
   const stoff = q => {
     if (q.art === 'laden') {
-      const { nr, text, lampe: an } = plan.get(q), m = gemalt(laden(text, q.b, q.h, nr)); if (an) lampe(m, m.map); return m; }
+      const { nr, text, lampe: an } = plan.get(q), art = `laden ${text} ${nr % 8} ${an}`; if (!fertig.has(art)) { const m = gemalt(laden(text, q.b, q.h, nr)); if (an) lampe(m, m.map); fertig.set(art, m); } return fertig.get(art); }
     if (q.art === 'hand') { const i = q.n[0] ? 0 : 1; if (!fertig.has('hand' + i)) fertig.set('hand' + i, fuss(i)); return fertig.get('hand' + i); }
     if (fertig.has(q.art)) return fertig.get(q.art);
     const m = q.art === 'neonDiner' ? leuchtend(neon(WOERTER.neonDiner, q.b, q.h, '#ff2a1c', '#ffd6c8'), 4.2) : q.art === 'neonOpen' ? leuchtend(neon(WOERTER.neonOpen, q.b, q.h, '#2f5cff', '#d6e2ff'), 4.2, true) : q.art === 'neonStunden' ? leuchtend(neon(WOERTER.neonStunden, q.b, q.h, '#ff7a1a', '#fff0d0', true), 6)
@@ -74,6 +75,7 @@ export function schilderAnlegen(szene, SCHILDER, licht) {
       : q.art === 'einbahnR' ? gemalt(einbahn(WOERTER.einbahn, q.b, q.h, true), 0.012) : q.art === 'einbahnL' ? gemalt(einbahn(WOERTER.einbahn, q.b, q.h, false), 0.012) : q.art === 'parken' ? gemalt(parken(WOERTER.parken, q.b, q.h), 0.008) : null;
     if (!m) throw new Error('Unbekanntes Schild: ' + q.art); fertig.set(q.art, m); return m;
   };
-  for (const q of SCHILDER) { const n = new THREE.Mesh(platte, stoff(q)); n.position.set(...q.p); n.rotation.y = Math.atan2(q.n[0], q.n[1]); n.scale.set(q.b, q.h, 1); n.renderOrder = 2; gruppe.add(n); }
+  const je = new Map(); for (const q of SCHILDER) { const m = stoff(q); if (!je.has(m)) je.set(m, []); je.get(m).push(platte.clone().applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...q.p), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(q.n[0], q.n[1])), new THREE.Vector3(q.b, q.h, 1)))); }
+  for (const [m, l] of je) { const n = new THREE.Mesh(mergeGeometries(l), m); n.renderOrder = 2; gruppe.add(n); }   // gleiche Schilder zusammen in einem Netz
   szene.add(gruppe); return gruppe;
 }

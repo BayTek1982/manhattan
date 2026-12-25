@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Fn, vec2, vec3, vec4, float, uniform, reflector, positionWorld, positionLocal, cameraPosition, cameraWorldMatrix, attribute, uv, time, texture, length, dot, fract, abs, pow, clamp, smoothstep, step, mix, max, sin, varying, interleavedGradientNoise, screenCoordinate } from 'three/tsl';
 import { M } from './masse.js';
-import { luftLicht } from './licht.js';
+import { luftLicht, oertlichTSL } from './licht.js';
 import { gehwegFarbe, asphaltFarbe } from './oberflaechen.js';
 
 // Weiches Rauschen als Bild (kachelbar), vier unabhängige Kanäle
@@ -18,7 +18,7 @@ export function rauschbild(gr = 256) {
 
 // Weiße Farbe auf der Fahrbahn: dieselbe Rechnung wie markierung() in masse.js
 const weiss = Fn(() => {
-  const A = M.av, Q = M.qu, x = positionWorld.x, z = positionWorld.z, ax = abs(x), az = abs(z), h = M.zebra / 2, zq = Q.fahrbahn + (Q.halb - Q.fahrbahn) / 2, xa = A.fahrbahn + (A.halb - A.fahrbahn) / 2;
+  const A = M.av, Q = M.qu, ort = oertlichTSL(positionWorld.xz).toVar(), x = ort.x, z = ort.y, ax = abs(x), az = abs(z), h = M.zebra / 2, zq = Q.fahrbahn + (Q.halb - Q.fahrbahn) / 2, xa = A.fahrbahn + (A.halb - A.fahrbahn) / 2;
   const zw = (v, a, b) => step(a, v).mul(step(v, b));
   const zebraA = step(abs(az.sub(zq)), h).mul(zw(x, -A.fahrbahn + 0.45, A.fahrbahn - 0.3)).mul(step(fract(x.add(A.fahrbahn - 0.45).div(1.2)), 0.5));
   const zebraQ = step(abs(ax.sub(xa)), h).mul(zw(z, -Q.fahrbahn + 0.35, Q.fahrbahn - 0.3)).mul(step(fract(z.add(Q.fahrbahn - 0.35).div(1.2)), 0.5));
@@ -41,7 +41,7 @@ export function strasseAnlegen(materialien, szene, R, T) {
   // acht Proben übereinander ziehen die Lichter in lange Streifen, wie auf nassem, rauem Asphalt; das Korn lässt sie glitzern
   const rau = staerk => { const nk = smoothstep(16, 3, weit), gl = mix(float(1), kh.sub(0.45).mul(3).clamp(0.3, 1.8), nk).mul(mix(0.72, 1.28, mittel.x)), kx = korn.x.mul(nk), ky = korn.y.mul(nk); return [-3.5, -2.3, -1.3, -0.45, 0.45, 1.3, 2.3, 3.5].map(k => r.sample(r.uvNode.add(vec2(kx.mul(0.05).add(mittel.y.sub(0.5).mul(0.01)), ky.mul(0.09).add(wurf.mul(0.3).add(k).mul(0.036))).mul(nahe.mul(0.8).add(0.45)))).level(2.4).rgb.mul(Math.exp(-k * k / 7))).reduce((x, y) => x.add(y)).mul(1 / 4.2).mul(fresnel(0.05)).mul(gl).mul(staerk); };
   const bauen = (m, pfuetze, rauKraft, farbe) => { m.colorNode = farbe; m.emissiveNode = mix(rau(rauKraft), pfuetzenbild(smoothstep(0.25, 0.95, pfuetze)), smoothstep(0, 0.6, pfuetze)).mul(naesse); m.needsUpdate = true; };
-  const a = materialien.asphalt, riesig = texture(R, v.div(31).add(0.13)), rinne = max(smoothstep(1.5, 0.1, abs(abs(v.x).sub(M.av.fahrbahn - 0.35))).mul(step(M.qu.fahrbahn + 1, abs(v.y))), smoothstep(1.5, 0.1, abs(abs(v.y).sub(M.qu.fahrbahn - 0.35))).mul(step(M.av.fahrbahn + 1, abs(v.x)))).mul(0.17),
+  const a = materialien.asphalt, riesig = texture(R, v.div(31).add(0.13)), o = oertlichTSL(v), rinne = max(smoothstep(1.5, 0.1, abs(abs(o.x).sub(M.av.fahrbahn - 0.35))).mul(step(M.qu.fahrbahn + 1, abs(o.y))), smoothstep(1.5, 0.1, abs(abs(o.y).sub(M.qu.fahrbahn - 0.35))).mul(step(M.av.fahrbahn + 1, abs(o.x)))).mul(0.17),
     pf = smoothstep(0.50, 0.70, grob.x.mul(0.5).add(riesig.y.mul(0.36)).add(mittel.y.mul(0.14)).add(rinne).sub(af.h.sub(0.5).mul(0.16))), w = weiss().mul(smoothstep(0.3, 0.5, af.h.mul(0.5).add(mittel.w.mul(0.5)).add(0.15)));
   bauen(a, pf, rauStaerke, mix(af.farbe, vec3(0.25, 0.255, 0.255).mul(af.h.mul(0.5).add(0.7)), w).mul(mix(1, 0.6, pf)));
   const g = materialien.gehweg, pg = smoothstep(0.58, 0.76, grob.z.mul(0.7).add(mittel.x.mul(0.3)).sub(gf.h.sub(0.5).mul(0.16)));
@@ -78,7 +78,7 @@ export function dampfAnlegen(szene, licht, R, ort = M.dampf, zahl = 28) {
   const c = uv().sub(0.5), wolke = texture(R, uv().mul(0.35).add(vec2(k.z, k.w)).add(vec2(0, time.mul(-0.03)))).x, hell = varying(luftLicht(licht, mitte));
   m.colorNode = hell.mul(0.9).add(vec3(0.004, 0.005, 0.007));
   m.opacityNode = smoothstep(0.5, 0.12, length(c)).mul(smoothstep(0.25, 0.7, wolke)).mul(smoothstep(0, 0.12, alter)).mul(smoothstep(1, 0.45, alter)).mul(0.34).mul(kraft);
-  const n = new THREE.Mesh(g, m); n.frustumCulled = false; n.name = 'dampf'; n.renderOrder = 4; szene.add(n); n.kraft = kraft; return n;
+  const n = new THREE.Mesh(g, m); n.frustumCulled = false; n.name = 'dampf'; n.ort = ort; n.renderOrder = 4; szene.add(n); n.kraft = kraft; return n;
 }
 
 // Aufschlag-Ringe: wo ein Tropfen auf den nassen Boden trifft, läuft ein kleiner Ring auseinander. Nur in der Nähe, beleuchtet vom Lichtgitter.
@@ -88,7 +88,7 @@ export function spritzerAnlegen(szene, licht, zahl = 1800) {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), k = attribute('korn', 'vec4'), kraft = uniform(1), raum = vec2(18, 18), A = M.av, Q = M.qu, R = M.eckradius;
   const lauf = time.mul(k.w.mul(0.8).add(1.6)).add(k.z.mul(7)), alter = fract(lauf), runde = lauf.floor();   // jede Runde ein neuer Platz
   const platz = fract(vec2(k.x, k.y).add(vec2(runde.mul(0.618), runde.mul(0.377))).sub(vec2(cameraPosition.x, cameraPosition.z).div(raum))).sub(0.5).mul(raum).add(vec2(cameraPosition.x, cameraPosition.z)).toVar();
-  const ax = abs(platz.x), az = abs(platz.y), bahn = max(step(ax, A.fahrbahn - 0.05), step(az, Q.fahrbahn - 0.05)), weg = max(step(A.fahrbahn + R, ax), step(Q.fahrbahn + R, az)).mul(bahn.oneMinus());   // Fahrbahn oder Gehweg; im Eckbogen keine
+  const oe = oertlichTSL(platz).toVar(), ax = abs(oe.x), az = abs(oe.y), bahn = max(step(ax, A.fahrbahn - 0.05), step(az, Q.fahrbahn - 0.05)), weg = max(step(A.fahrbahn + R, ax), step(Q.fahrbahn + R, az)).mul(bahn.oneMinus());   // Fahrbahn oder Gehweg; im Eckbogen keine
   const mitte = vec3(platz.x, mix(float(0.012), float(M.bord + 0.012), weg), platz.y).toVar(), gross = alter.mul(0.075).add(0.012);
   m.positionNode = mitte.add(positionLocal.mul(gross));
   const r = length(uv().sub(0.5)).mul(2), ring = smoothstep(0.35, 0.8, r).mul(smoothstep(1.0, 0.82, r)), hell = varying(luftLicht(licht, mitte.add(vec3(0, 0.4, 0)))), nah = length(mitte.sub(cameraPosition));
